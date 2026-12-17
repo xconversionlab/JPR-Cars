@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "JPR Cars — Self-drive rentals in Tamil Nadu",
+      "hasCanvas": false,
+      "bodyTextLen": 1247,
+      "bodyTextHash": "7d81f0608762ac30f430bbdce03725d814e9ab53f233c19798ac3f4d043cd717",
+      "bodyTextPrefix": "Fleet Policies Support Operations தமிழ் JPR CARS The city, witho",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/home-dev.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "JPR Cars — Self-drive rentals in Tamil Nadu",
+      "hasCanvas": false,
+      "bodyTextLen": 1213,
+      "bodyTextHash": "938926311caf5840b71d9d1a01979430b7778ba3acd6431771e9f5ec8ac8d581",
+      "bodyTextPrefix": "தமிழ் JPR CARS The city, without a chauffeur. Self-drive cars ac",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/home-dev-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/home-dev.json"
+}

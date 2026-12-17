@@ -1,0 +1,337 @@
+/** Server-side fare maths. The browser may display the result; it never decides it. */
+
+export type PriceRow = {
+  hourly_paise: number;
+  daily_paise: number;
+  weekly_paise: number;
+  monthly_paise: number;
+  included_km_per_day: number;
+  extra_km_paise: number;
+  unlimited_per_day_paise: number;
+  fuel_inclusive_per_day_paise: number;
+  weekend_surcharge_pct: number;
+  min_hours: number;
+};
+
+export type Policy = {
+  gst_pct: number;
+  free_cancel_hours: number;
+  cancel_fee_pct: number;
+  cancel_fee_pct_after_start: number;
+  late_per_hour_paise: number;
+  fuel_short_per_10pct_paise: number;
+  reservation_hold_minutes: number;
+  payment_hold_hours: number;
+  max_days: number;
+  support_phone: string;
+  support_email: string;
+  legal_name: string;
+  operator: string;
+  currency: string;
+};
+
+export type SeasonRow = {
+  name: string;
+  starts_on: string;
+  ends_on: string;
+  surcharge_pct: number;
+};
+
+export type CouponRow = {
+  code: string;
+  kind: "percent" | "flat";
+  amount: number;
+  min_days: number;
+};
+
+export type QuoteLine = { code: string; paise: number };
+
+export type Quote = {
+  hours: number;
+  billingDays: number;
+  mode: "hourly" | "daily" | "weekly" | "monthly";
+  lines: QuoteLine[];
+  seasonNames: string[];
+  discountPaise: number;
+  coupon: string | null;
+  taxablePaise: number;
+  gstPct: number;
+  gstPaise: number;
+  rentTotalPaise: number;
+  depositPaise: number;
+  payableNowPaise: number;
+  includedKm: number | null;
+  extraKmPaise: number;
+  weekendSurchargePct: number;
+};
+
+const IST = 5.5 * 60 * 60 * 1000;
+
+export function istParts(d: Date) {
+  const x = new Date(d.getTime() + IST);
+  return {
+    y: x.getUTCFullYear(),
+    m: x.getUTCMonth() + 1,
+    d: x.getUTCDate(),
+    wd: x.getUTCDay(),
+    hh: x.getUTCHours(),
+    mm: x.getUTCMinutes(),
+  };
+}
+
+function ymd(p: { y: number; m: number; d: number }) {
+  return p.y * 10000 + p.m * 100 + p.d;
+}
+
+function calendarDates(pickup: Date, ret: Date) {
+  const start = istParts(pickup);
+  const last = istParts(new Date(ret.getTime() - 1));
+  const out: { y: number; m: number; d: number; wd: number }[] = [];
+  let t = Date.UTC(start.y, start.m - 1, start.d);
+  const endT = Date.UTC(last.y, last.m - 1, last.d);
+  for (; t <= endT; t += 86400000) {
+    const x = new Date(t);
+    out.push({
+      y: x.getUTCFullYear(),
+      m: x.getUTCMonth() + 1,
+      d: x.getUTCDate(),
+      wd: x.getUTCDay(),
+    });
+  }
+  return out;
+}
+
+function minutesOfDay(d: Date) {
+  const p = istParts(d);
+  return p.hh * 60 + p.mm;
+}
+
+function parseHHMM(value: string) {
+  const [h, m] = value.split(":").map((n) => Number(n));
+  if (!Number.isFinite(h) || !Number.isFinite(m)) {
+    throw new Error("Operating hours are not configured.");
+  }
+  return h * 60 + m;
+}
+
+function withinHours(d: Date, open: string, close: string) {
+  const mins = minutesOfDay(d);
+  return mins >= parseHHMM(open) && mins <= parseHHMM(close);
+}
+
+const NUM_KEYS = [
+  "gst_pct",
+  "free_cancel_hours",
+  "cancel_fee_pct",
+  "cancel_fee_pct_after_start",
+  "late_per_hour_paise",
+  "fuel_short_per_10pct_paise",
+  "reservation_hold_minutes",
+  "payment_hold_hours",
+  "max_days",
+] as const;
+
+const STR_KEYS = ["support_phone", "support_email", "legal_name", "operator", "currency"] as const;
+
+export function asPolicy(value: unknown): Policy {
+  if (!value || typeof value !== "object") {
+    throw new Error("Business policies are not configured.");
+  }
+  const o = value as Record<string, unknown>;
+  for (const key of NUM_KEYS) {
+    if (typeof o[key] !== "number" || !Number.isFinite(o[key])) {
+      throw new Error("Business policies are incomplete. Finish them in the operations desk.");
+    }
+  }
+  for (const key of STR_KEYS) {
+    if (typeof o[key] !== "string" || !o[key]) {
+      throw new Error("Business policies are incomplete. Finish them in the operations desk.");
+    }
+  }
+  return o as Policy;
+}
+
+export function computeQuote(input: {
+  pickup: Date;
+  returnAt: Date;
+  price: PriceRow;
+  depositPaise: number;
+  deliveryFeePaise: number;
+  fulfillment: "doorstep" | "self";
+  kmPlan: "fixed" | "unlimited";
+  fuelPlan: "inclusive" | "exclusive";
+  policy: Policy;
+  seasons: SeasonRow[];
+  coupon: CouponRow | null;
+  open: string;
+  close: string;
+}): Quote {
+  const ms = input.returnAt.getTime() - input.pickup.getTime();
+  if (!(ms > 0)) throw new Error("Return must be after pickup.");
+  const hours = Math.ceil(ms / 3_600_000);
+  if (hours < input.price.min_hours) {
+    throw new Error(`This car has a minimum rental of ${input.price.min_hours} hours.`);
+  }
+  if (hours > input.policy.max_days * 24) {
+    throw new Error(`Rentals longer than ${input.policy.max_days} days need the desk.`);
+  }
+  if (!withinHours(input.pickup, input.open, input.close) || !withinHours(input.returnAt, input.open, input.close)) {
+    throw new Error(`The desk is open ${input.open}–${input.close} IST. Choose times inside those hours.`);
+  }
+
+  let mode: Quote["mode"];
+  let base: number;
+  let billingDays: number;
+  if (hours < 24) {
+    mode = "hourly";
+    billingDays = 1;
+    base = Math.min(input.price.hourly_paise * hours, input.price.daily_paise);
+  } else {
+    const days = Math.ceil(hours / 24);
+    billingDays = days;
+    if (days >= 28) {
+      mode = "monthly";
+      base = input.price.monthly_paise * Math.ceil(days / 30);
+    } else if (days >= 7) {
+      mode = "weekly";
+      const weeks = Math.floor(days / 7);
+      const rem = days % 7;
+      base = weeks * input.price.weekly_paise + rem * input.price.daily_paise;
+    } else {
+      mode = "daily";
+      base = days * input.price.daily_paise;
+    }
+  }
+
+  const dates = calendarDates(input.pickup, input.returnAt);
+  const weekendDays = dates.filter((d) => d.wd === 0 || d.wd === 6).length;
+  const weekendPaise = Math.round(
+    base * (input.price.weekend_surcharge_pct / 100) * (weekendDays / Math.max(dates.length, 1)),
+  );
+
+  let seasonPaise = 0;
+  const seasonNames = new Set<string>();
+  for (const day of dates) {
+    const key = ymd(day);
+    let pct = 0;
+    let name = "";
+    for (const season of input.seasons) {
+      const start = Number(season.starts_on.slice(0, 4)) * 10000
+        + Number(season.starts_on.slice(5, 7)) * 100
+        + Number(season.starts_on.slice(8, 10));
+      const end = Number(season.ends_on.slice(0, 4)) * 10000
+        + Number(season.ends_on.slice(5, 7)) * 100
+        + Number(season.ends_on.slice(8, 10));
+      if (key >= start && key <= end && season.surcharge_pct > pct) {
+        pct = season.surcharge_pct;
+        name = season.name;
+      }
+    }
+    if (pct > 0) {
+      seasonNames.add(name);
+      seasonPaise += Math.round((base * (pct / 100)) / dates.length);
+    }
+  }
+
+  const unlimitedPaise = input.kmPlan === "unlimited" ? input.price.unlimited_per_day_paise * billingDays : 0;
+  const fuelPaise = input.fuelPlan === "inclusive" ? input.price.fuel_inclusive_per_day_paise * billingDays : 0;
+  const rental = base + weekendPaise + seasonPaise + unlimitedPaise + fuelPaise;
+
+  let discount = 0;
+  let couponCode: string | null = null;
+  if (input.coupon) {
+    if (billingDays < input.coupon.min_days) {
+      throw new Error(`This coupon needs at least ${input.coupon.min_days} billing days.`);
+    }
+    discount = input.coupon.kind === "percent"
+      ? Math.round(rental * (input.coupon.amount / 100))
+      : Math.min(input.coupon.amount, rental);
+    couponCode = input.coupon.code;
+  }
+
+  const delivery = input.fulfillment === "doorstep" ? input.deliveryFeePaise : 0;
+  const collection = input.fulfillment === "doorstep" ? input.deliveryFeePaise : 0;
+  const taxable = rental - discount + delivery + collection;
+  const gstPaise = Math.round(taxable * (input.policy.gst_pct / 100));
+  const rentTotal = taxable + gstPaise;
+
+  const lines: QuoteLine[] = [{ code: "base", paise: base }];
+  if (weekendPaise) lines.push({ code: "weekend", paise: weekendPaise });
+  if (seasonPaise) lines.push({ code: "season", paise: seasonPaise });
+  if (unlimitedPaise) lines.push({ code: "unlimited", paise: unlimitedPaise });
+  if (fuelPaise) lines.push({ code: "fuel", paise: fuelPaise });
+  if (delivery) lines.push({ code: "delivery", paise: delivery });
+  if (collection) lines.push({ code: "collection", paise: collection });
+
+  return {
+    hours,
+    billingDays,
+    mode,
+    lines,
+    seasonNames: [...seasonNames],
+    discountPaise: discount,
+    coupon: couponCode,
+    taxablePaise: taxable,
+    gstPct: input.policy.gst_pct,
+    gstPaise,
+    rentTotalPaise: rentTotal,
+    depositPaise: input.depositPaise,
+    payableNowPaise: rentTotal + input.depositPaise,
+    includedKm: input.kmPlan === "unlimited" ? null : input.price.included_km_per_day * billingDays,
+    extraKmPaise: input.price.extra_km_paise,
+    weekendSurchargePct: input.price.weekend_surcharge_pct,
+  };
+}
+
+export function cancellationAmounts(input: {
+  quote: Quote;
+  pickup: Date;
+  now: Date;
+  status: string;
+  policy: Policy;
+  paymentCaptured: boolean;
+}) {
+  const prepay = ["reserved", "verification", "verification_rejected", "payment_due", "payment_failed"];
+  if (!input.paymentCaptured || prepay.includes(input.status)) {
+    return { feePaise: 0, refundPaise: 0, captured: input.paymentCaptured };
+  }
+  const hoursUntil = (input.pickup.getTime() - input.now.getTime()) / 3_600_000;
+  let feePct = 0;
+  if (input.now.getTime() >= input.pickup.getTime()) feePct = input.policy.cancel_fee_pct_after_start;
+  else if (hoursUntil < input.policy.free_cancel_hours) feePct = input.policy.cancel_fee_pct;
+  const feePaise = Math.round(input.quote.rentTotalPaise * (feePct / 100));
+  const refundPaise = input.quote.depositPaise + (input.quote.rentTotalPaise - feePaise);
+  return { feePaise, refundPaise, captured: true };
+}
+
+export function settlementAmounts(input: {
+  quote: Quote;
+  scheduledReturn: Date;
+  actualReturn: Date;
+  startOdometer: number;
+  endOdometer: number;
+  startFuel: number;
+  endFuel: number;
+  damagePaise: number;
+  policy: Policy;
+}) {
+  if (input.endOdometer < input.startOdometer) {
+    throw new Error("The return odometer cannot be lower than the handover reading.");
+  }
+  const driven = input.endOdometer - input.startOdometer;
+  const included = input.quote.includedKm;
+  const extraKm = included == null ? 0 : Math.max(0, driven - included);
+  const extraKmPaise = extraKm * input.quote.extraKmPaise;
+  const lateMs = input.actualReturn.getTime() - input.scheduledReturn.getTime();
+  const lateHours = lateMs > 0 ? Math.ceil(lateMs / 3_600_000) : 0;
+  const latePaise = lateHours * input.policy.late_per_hour_paise;
+  const fuelDrop = Math.max(0, input.startFuel - input.endFuel);
+  const fuelSteps = Math.ceil(fuelDrop / 10);
+  const fuelPaise = input.quote.lines.some((l) => l.code === "fuel") ? 0 : fuelSteps * input.policy.fuel_short_per_10pct_paise;
+  const damagePaise = Math.max(0, Math.round(input.damagePaise));
+  const charges = extraKmPaise + latePaise + fuelPaise + damagePaise;
+  const deposit = input.quote.depositPaise;
+  const refundPaise = Math.max(0, deposit - charges);
+  const balanceDuePaise = Math.max(0, charges - deposit);
+  return { driven, extraKm, extraKmPaise, lateHours, latePaise, fuelPaise, damagePaise, charges, refundPaise, balanceDuePaise };
+}

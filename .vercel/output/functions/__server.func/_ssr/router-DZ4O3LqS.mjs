@@ -1,0 +1,1164 @@
+import { o as __toESM } from "../_runtime.mjs";
+import { t as __exportAll } from "./rolldown-runtime-D3KUYPsf.mjs";
+import { Jt as require_react, S as require_jsx_runtime, _ as createRootRoute, d as HeadContent, g as createFileRoute, h as lazyRouteComponent, m as Outlet, p as createRouter, u as Scripts, x as useRouter } from "../_libs/@tanstack/react-router+[...].mjs";
+import { t as TriangleAlert } from "../_libs/lucide-react.mjs";
+import { _n as object, bn as string, gn as number, mn as literal, xn as union } from "../_libs/@better-auth/core+[...].mjs";
+import { a as getServerFnById, i as TSS_SERVER_FUNCTION, r as createServerFn } from "./ssr.mjs";
+import { n as authMiddleware, s as getSql, t as asPolicy } from "./engine-BFnLE8IR.mjs";
+import { n as auth } from "./server-BLLTBI3R.mjs";
+import { createHmac, timingSafeEqual } from "node:crypto";
+// node_modules/.nitro/vite/services/ssr/assets/router-DZ4O3LqS.js
+var import_jsx_runtime = require_jsx_runtime();
+var import_react = /* @__PURE__ */ __toESM(require_react());
+var FALLBACK_MESSAGE = "An unexpected error occurred. Try reloading the page.";
+function errorMessage(error) {
+	if (error instanceof Error && error.message) return error.message;
+	if (typeof error === "string" && error) return error;
+	return FALLBACK_MESSAGE;
+}
+function AppErrorComponent({ error }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
+		className: "flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "text-red-500",
+				"aria-hidden": "true",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, {
+					className: "size-10",
+					strokeWidth: 2
+				})
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
+				className: "text-lg font-semibold",
+				children: "Something went wrong"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "max-w-md text-sm break-words text-zinc-500 dark:text-zinc-400",
+				children: errorMessage(error)
+			})
+		]
+	});
+}
+/**
+* Path-based preview hosts serve the dev server under `/{port_id}/` and strip
+* that prefix before forwarding, so SSR sees `/` while the browser URL keeps the
+* prefix. TanStack Start resets `basepath` on hydration, so a `rewrite` keeps
+* client routing and generated links aligned with the public URL.
+*/
+var PATH_BASED_PREVIEW_HOSTS = /* @__PURE__ */ new Set([
+	"preview.grok.genai.mil",
+	"preview.grok.mil",
+	"preview.grokgsac.com"
+]);
+var PORT_ID_PREFIX = /^\/hds-[a-z0-9]+-\d+-[a-z0-9]+(?=\/|$)/i;
+function previewPathPrefix(hostname, pathname) {
+	if (!PATH_BASED_PREVIEW_HOSTS.has(hostname.toLowerCase())) return void 0;
+	return PORT_ID_PREFIX.exec(pathname)?.[0];
+}
+function prefixRewrite(prefix) {
+	return {
+		input: ({ url }) => {
+			if (url.pathname === prefix) url.pathname = "/";
+			else if (url.pathname.startsWith(`${prefix}/`)) url.pathname = url.pathname.slice(prefix.length);
+			return url;
+		},
+		output: ({ url }) => {
+			url.pathname = `${prefix}${url.pathname}`;
+			return url;
+		}
+	};
+}
+function previewPathRewrite() {
+	if (typeof window === "undefined") return void 0;
+	const prefix = previewPathPrefix(window.location.hostname, window.location.pathname);
+	return prefix ? prefixRewrite(prefix) : void 0;
+}
+/**
+* App-wide client provider mounted once near the root (in `src/routes/__root.tsx`):
+*
+*   <AuthProvider><Outlet /></AuthProvider>
+*
+* Better Auth's React client (`@/lib/auth/client`) needs NO context provider —
+* its `useSession()` works standalone — so this is a passthrough today. It's
+* kept as the single, stable mount point for any future client-side providers
+* (e.g. a toast or theme provider) without churning the root shell.
+*/
+function AuthProvider({ children }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children });
+}
+var CONNECTOR_TOKEN_READY_EVENT = "grok:connector-token-ready";
+function isGrokEmbedderOrigin(origin) {
+	try {
+		const url = new URL(origin);
+		if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+		const host = url.hostname.toLowerCase();
+		if (host === "grok.com" || host.endsWith(".grok.com")) return true;
+		if (host === "localhost" || host === "127.0.0.1" || host === "[::1]") return true;
+		return false;
+	} catch {
+		return false;
+	}
+}
+function isSandboxPreviewGuestHost(hostname) {
+	const host = hostname.toLowerCase();
+	return host === "grok-sandbox.com" || host.endsWith(".grok-sandbox.com");
+}
+function isRemintPreviewPair(guestHost, parentHost) {
+	const guest = guestHost.toLowerCase();
+	const parent = parentHost.toLowerCase();
+	const i = guest.indexOf(".preview.");
+	if (i <= 0) return false;
+	const label = guest.slice(0, i);
+	const rest = guest.slice(i + 9);
+	if (label.includes(".") || !rest.includes(".")) return false;
+	return parent === rest || parent === `grok.${rest}`;
+}
+function resolveParentEmbedderOrigin(parentIsSelf, referrer, ancestorOrigin, guestHostname = "") {
+	if (parentIsSelf) return null;
+	for (const candidate of [referrer, ancestorOrigin ?? ""].filter(Boolean)) try {
+		const url = new URL(candidate.includes("://") ? candidate : `https://${candidate}`);
+		if (url.protocol !== "https:" && url.protocol !== "http:") continue;
+		if (isGrokEmbedderOrigin(url.origin)) return url.origin;
+		if (isSandboxPreviewGuestHost(guestHostname) || isRemintPreviewPair(guestHostname, url.hostname)) return url.origin;
+	} catch {}
+	return null;
+}
+/**
+* Guest side of the grok-web ↔ sandbox preview postMessage bridge.
+*
+* Activates only when this page is framed by an allowlisted Grok embedder.
+* Top-level runs (download/export, local `npm run dev`, deployed sites) noop.
+*/
+var PREVIEW_BRIDGE_CHANNEL = "grok-preview-bridge";
+var EnvelopeSchema = object({
+	channel: literal(PREVIEW_BRIDGE_CHANNEL),
+	version: number().int().positive(),
+	type: string().min(1)
+});
+var HelloSchema = EnvelopeSchema.extend({ type: literal("hello") });
+var NavigateSchema = EnvelopeSchema.extend({
+	type: literal("navigate"),
+	path: string().min(1)
+});
+var HistorySchema = EnvelopeSchema.extend({
+	type: literal("history"),
+	delta: union([literal(-1), literal(1)])
+});
+var ConnectorTokenReadySchema = EnvelopeSchema.extend({ type: literal("connector-token-ready") });
+function isSafeBridgePath(path) {
+	if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return false;
+	try {
+		return new URL(path, "https://preview.invalid").origin === "https://preview.invalid";
+	} catch {
+		return false;
+	}
+}
+/**
+* Origin of the Grok embedder framing this page, or null when the page runs
+* top-level (download/export, local `npm run dev`, deployed sites) or under a
+* non-Grok parent. Client-only; null during SSR.
+*/
+function resolveCurrentEmbedderOrigin() {
+	if (typeof window === "undefined") return null;
+	const ancestorOrigin = typeof location.ancestorOrigins !== "undefined" && location.ancestorOrigins.length > 0 ? location.ancestorOrigins[0] : null;
+	return resolveParentEmbedderOrigin(window.parent === window, document.referrer, ancestorOrigin, window.location.hostname);
+}
+/**
+* Install host↔guest messaging. Returns a dispose function.
+* Noops (returns a no-op dispose) when not embedded under a Grok parent.
+*/
+function installPreviewHostBridge(options = {}) {
+	const parentOrigin = resolveCurrentEmbedderOrigin();
+	if (parentOrigin === null) return () => {};
+	const ROOT_STATE_KEY = "__grokPreviewBridgeRoot";
+	const originalPushState = window.history.pushState.bind(window.history);
+	const originalReplaceState = window.history.replaceState.bind(window.history);
+	const isAtHistoryRoot = () => {
+		const state = window.history.state;
+		return Boolean(state && typeof state === "object" && state[ROOT_STATE_KEY] === true);
+	};
+	try {
+		const current = window.history.state;
+		if (!(current !== null && typeof current === "object" && Object.prototype.hasOwnProperty.call(current, ROOT_STATE_KEY))) {
+			const isRoot = window.history.length <= 1;
+			originalReplaceState(current && typeof current === "object" ? {
+				...current,
+				[ROOT_STATE_KEY]: isRoot
+			} : { [ROOT_STATE_KEY]: isRoot }, "", window.location.href);
+		}
+	} catch {}
+	const post = (message) => {
+		window.parent.postMessage(message, parentOrigin);
+	};
+	const reportLocation = () => {
+		post({
+			channel: PREVIEW_BRIDGE_CHANNEL,
+			version: 1,
+			type: "location",
+			path: window.location.pathname || "/",
+			search: window.location.search,
+			hash: window.location.hash
+		});
+	};
+	const reportRoutes = () => {
+		const paths = options.getRoutePaths?.() ?? [];
+		post({
+			channel: PREVIEW_BRIDGE_CHANNEL,
+			version: 1,
+			type: "routes",
+			paths
+		});
+	};
+	const defaultNavigate = (path) => {
+		if (!isSafeBridgePath(path)) return;
+		try {
+			const url = new URL(path, window.location.origin);
+			if (url.origin !== window.location.origin) return;
+			const next = `${url.pathname}${url.search}${url.hash}`;
+			window.history.pushState(window.history.state, "", next);
+			window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+		} catch {}
+	};
+	const navigate = (path) => {
+		if (!isSafeBridgePath(path)) return;
+		if (options.navigate) {
+			options.navigate(path);
+			return;
+		}
+		defaultNavigate(path);
+	};
+	const announce = () => {
+		reportLocation();
+		reportRoutes();
+		post({
+			channel: PREVIEW_BRIDGE_CHANNEL,
+			version: 1,
+			type: "ready"
+		});
+	};
+	const onHello = (data) => {
+		if (!HelloSchema.safeParse(data).success) return;
+		announce();
+	};
+	const onNavigate = (data) => {
+		const parsed = NavigateSchema.safeParse(data);
+		if (!parsed.success) return;
+		navigate(parsed.data.path);
+		queueMicrotask(reportLocation);
+	};
+	const onHistory = (data) => {
+		const parsed = HistorySchema.safeParse(data);
+		if (!parsed.success) return;
+		if (parsed.data.delta === -1 && isAtHistoryRoot()) return;
+		window.history.go(parsed.data.delta);
+	};
+	const onConnectorTokenReady = (data) => {
+		if (!ConnectorTokenReadySchema.safeParse(data).success) return;
+		window.dispatchEvent(new Event(CONNECTOR_TOKEN_READY_EVENT));
+	};
+	const hostMessageHandlers = /* @__PURE__ */ new Map([
+		["hello", onHello],
+		["navigate", onNavigate],
+		["history", onHistory],
+		["connector-token-ready", onConnectorTokenReady]
+	]);
+	const onMessage = (event) => {
+		if (event.source !== window.parent) return;
+		if (event.origin !== parentOrigin) return;
+		const envelope = EnvelopeSchema.safeParse(event.data);
+		if (!envelope.success || envelope.data.version !== 1) return;
+		hostMessageHandlers.get(envelope.data.type)?.(event.data);
+	};
+	const onPopState = () => {
+		reportLocation();
+	};
+	const onHashChange = () => {
+		reportLocation();
+	};
+	window.history.pushState = (data, unused, url) => {
+		const next = data && typeof data === "object" ? {
+			...data,
+			[ROOT_STATE_KEY]: false
+		} : data;
+		originalPushState(next, unused, url);
+		reportLocation();
+	};
+	window.history.replaceState = (data, unused, url) => {
+		const next = isAtHistoryRoot() ? {
+			...data && typeof data === "object" ? data : {},
+			[ROOT_STATE_KEY]: true
+		} : data;
+		originalReplaceState(next, unused, url);
+		reportLocation();
+	};
+	window.addEventListener("message", onMessage);
+	window.addEventListener("popstate", onPopState);
+	window.addEventListener("hashchange", onHashChange);
+	announce();
+	return () => {
+		window.removeEventListener("message", onMessage);
+		window.removeEventListener("popstate", onPopState);
+		window.removeEventListener("hashchange", onHashChange);
+		window.history.pushState = originalPushState;
+		window.history.replaceState = originalReplaceState;
+	};
+}
+/** Collect static path patterns from a TanStack route tree (best-effort). */
+function collectRoutePathsFromTree(routeTree) {
+	const paths = /* @__PURE__ */ new Set();
+	const walk = (node) => {
+		if (!node || typeof node !== "object") return;
+		const record = node;
+		const full = typeof record.fullPath === "string" ? record.fullPath : typeof record.path === "string" ? record.path : null;
+		if (full !== null && full !== "") paths.add(full.startsWith("/") ? full : `/${full}`);
+		else if (full === "") paths.add("/");
+		const children = record.children;
+		if (Array.isArray(children)) for (const child of children) walk(child);
+		else if (children && typeof children === "object") for (const child of Object.values(children)) walk(child);
+	};
+	walk(routeTree);
+	return [...paths];
+}
+/**
+* Mount once in `__root.tsx` so the Grok preview chrome can drive navigation
+* (and later receive registered routes). Noops when the app is not embedded.
+*/
+function PreviewHostBridge() {
+	const router = useRouter();
+	(0, import_react.useEffect)(() => {
+		return installPreviewHostBridge({
+			navigate: (path) => {
+				router.history.push(path);
+			},
+			getRoutePaths: () => collectRoutePathsFromTree(router.routeTree)
+		});
+	}, [router]);
+	return null;
+}
+var ta = {
+	"The city, without a chauffeur.": "சாரதியில்லாமல், நகரம் உங்களுக்காக.",
+	"Self-drive cars across Tamil Nadu. Hourly through monthly. The fare is calculated before you reserve.": "தமிழ்நாடு முழுவதும் சுயமாக ஓட்டும் கார்கள். மணி முதல் மாதம் வரை. முன்பதிவுக்கு முன் கட்டணம் கணக்கிடப்படும்.",
+	Fleet: "வாகனங்கள்",
+	Policies: "விதிகள்",
+	Support: "உதவி",
+	Account: "கணக்கு",
+	Operations: "இயக்கம்",
+	"Sign in": "உள்நுழை",
+	Pickup: "எடுப்பு",
+	Return: "திருப்பம்",
+	"Search cars": "கார்களைத் தேடு",
+	Desk: "மையம்",
+	"Where we hand over the car, or dispatch it from.": "காரை ஒப்படைக்கும் அல்லது அனுப்பும் இடம்.",
+	"Doorstep or desk": "வீட்டு வாசல் அல்லது மையம்",
+	"Self pickup": "நானே எடுப்பேன்",
+	Doorstep: "வீட்டு வாசல்",
+	"Fixed kilometres": "நிர்ணய கிலோமீட்டர்",
+	"Unlimited kilometres": "வரம்பற்ற கிலோமீட்டர்",
+	"Fuel excluded": "எரிபொருள் தனியாக",
+	"Fuel included": "எரிபொருள் உட்பட",
+	Category: "வகை",
+	Transmission: "கியர்",
+	Fuel: "எரிபொருள்",
+	Seats: "இருக்கைகள்",
+	Any: "அனைத்தும்",
+	Hatchback: "ஹேட்ச்பேக்",
+	Sedan: "சேடன்",
+	SUV: "எஸ்யூவி",
+	MUV: "எம்யூவி",
+	Premium: "பிரீமியம்",
+	Manual: "கையியக்கி",
+	Automatic: "தானியங்கி",
+	Petrol: "பெட்ரோல்",
+	Diesel: "டீசல்",
+	Reserve: "முன்பதிவு",
+	"From": "தொடக்கம்",
+	day: "நாள்",
+	Available: "கிடைக்கும்",
+	"None free": "ஒன்றும் காலி இல்லை",
+	"How a rental moves": "ஒரு வாடகை எப்படி நகரும்",
+	"Choose a desk and a window.": "ஒரு மையத்தையும் நேரத்தையும் தேர்வு செய்யுங்கள்.",
+	"We price it on the server and hold one physical car.": "சேவையகம் கட்டணம் கணக்கிட்டு ஒரு காரை நிறுத்தி வைக்கும்.",
+	"Licence, identity, then a payment the desk confirms.": "உரிமம், அடையாளம், பின்னர் மையம் உறுதிசெய்யும் கட்டணம்.",
+	"Handover, the road, return, inspection, deposit.": "ஒப்படைப்பு, சாலை, திருப்பம், சோதனை, வைப்புத்தொகை.",
+	"Service desks": "சேவை மையங்கள்",
+	"Open the map": "வரைபடத்தைத் திற",
+	"JPR Cars is operated by XConversionLab.": "JPR Cars-ஐ XConversionLab இயக்குகிறது.",
+	"Published terms": "வெளியிடப்பட்ட விதிகள்",
+	"Every fee below is read from the operations desk. The website does not keep a private copy.": "கீழுள்ள ஒவ்வொரு கட்டணமும் இயக்க மேசையிலிருந்து படிக்கப்படுகிறது. இணையதளம் தனி நகலை வைத்திருப்பதில்லை.",
+	"Refundable security deposit": "திரும்பப் பெறக்கூடிய பாதுகாப்பு வைப்பு",
+	"Shown on each car. It is not a fare. It is held, then released after inspection.": "ஒவ்வொரு காரிலும் காட்டப்படும். இது வாடகை அல்ல. சோதனைக்குப் பிறகு விடுவிக்கப்படும்.",
+	"Cancellation": "ரத்து",
+	"Free when the desk is told this many hours before pickup.": "எடுப்புக்கு இத்தனை மணி நேரத்துக்கு முன் தெரிவித்தால் கட்டணம் இல்லை.",
+	"Inside that window, this share of the rental fare is kept.": "அந்த நேரத்துக்குள், வாடகையின் இந்த பங்கு நிறுத்தப்படும்.",
+	"After pickup has passed, this share of the rental fare is kept.": "எடுப்பு நேரம் கடந்த பின், வாடகையின் இந்த பங்கு நிறுத்தப்படும்.",
+	"Late return": "தாமதமான திருப்பம்",
+	"Each begun hour past the agreed return.": "ஒப்புக்கொண்ட திருப்பத்துக்குப் பிறகு தொடங்கும் ஒவ்வொரு மணிக்கும்.",
+	"Goods and services tax": "சரக்கு மற்றும் சேவை வரி",
+	"Applied to the taxable fare. Not to the deposit.": "வரி விதிக்கப்படும் வாடகைக்கு. வைப்புத்தொகைக்கு அல்ல.",
+	"A hold lasts this many minutes while documents are uploaded, then this many hours while payment is confirmed.": "ஆவணங்கள் பதிவேற்றப்படும் வரை இத்தனை நிமிடம், கட்டணம் உறுதிசெய்யப்படும் வரை இத்தனை மணி நேரம் ஒரு நிறுத்திவைப்பு நீடிக்கும்.",
+	"Roadside and the desk": "சாலையோர உதவியும் மையமும்",
+	"Write to the desk": "மையத்துக்கு எழுதுங்கள்",
+	"Send": "அனுப்பு",
+	Message: "செய்தி",
+	"Roadside assistance": "சாலையோர உதவி",
+	"General support": "பொது உதவி",
+	"Booking reference, optional": "முன்பதிவு குறிப்பு, விருப்பம்",
+	"Your trips": "உங்கள் பயணங்கள்",
+	Notifications: "அறிவிப்புகள்",
+	Profile: "சுயவிவரம்",
+	"Display name": "பெயர்",
+	Phone: "தொலைபேசி",
+	"Licence number": "உரிம எண்",
+	Save: "சேமி",
+	"No trips yet.": "இன்னும் பயணங்கள் இல்லை.",
+	"No notifications.": "அறிவிப்புகள் இல்லை.",
+	"Sign in to reserve a car, upload a licence, and follow a booking.": "காரை முன்பதிவு செய்ய, உரிமம் பதிவேற்ற, முன்பதிவைப் பின்தொடர உள்நுழையுங்கள்.",
+	"Continue with": "தொடரவும்",
+	"Create an account": "கணக்கு உருவாக்கு",
+	"Email": "மின்னஞ்சல்",
+	Password: "கடவுச்சொல்",
+	Name: "பெயர்",
+	"Already registered": "ஏற்கெனவே பதிவு",
+	"New driver": "புதிய ஓட்டுநர்",
+	Coupon: "கூப்பன்",
+	"Price breakdown": "கட்டண விவரம்",
+	Deposit: "வைப்பு",
+	"Payable now": "இப்போது செலுத்த வேண்டியது",
+	Tax: "வரி",
+	Discount: "தள்ளுபடி",
+	"Included distance": "உள்ளடங்கிய தூரம்",
+	Unlimited: "வரம்பற்றது",
+	"Extra kilometre": "கூடுதல் கிலோமீட்டர்",
+	"Get a price": "கட்டணம் காண்",
+	"This quote is calculated on the server for these exact times.": "இந்த கட்டணம் இந்த நேரங்களுக்கு சேவையகத்தில் கணக்கிடப்பட்டது.",
+	"Payment is not captured in the browser. Submit the reference from your transfer. The desk confirms the exact amount before the car is confirmed.": "உலாவியில் பணம் பிடிக்கப்படுவதில்லை. உங்கள் பரிமாற்ற குறிப்பை அனுப்புங்கள். தொகை உறுதிசெய்யப்பட்ட பிறகே கார் உறுதிசெய்யப்படும்.",
+	"Payment reference": "கட்டண குறிப்பு",
+	"Submit reference": "குறிப்பை அனுப்பு",
+	"Driving licence": "ஓட்டுநர் உரிமம்",
+	"Identity document": "அடையாள ஆவணம்",
+	Upload: "பதிவேற்று",
+	"I have the car": "கார் என்னிடம் உள்ளது",
+	"Request return": "திருப்பத்தைக் கோரு",
+	"Request extension": "நீட்டிப்பைக் கோரு",
+	"Cancel reservation": "முன்பதிவை ரத்து செய்",
+	Invoice: "விலைப்பட்டியல்",
+	Review: "விமர்சனம்",
+	"English": "English",
+	"Tamil": "தமிழ்"
+};
+var I18nContext = (0, import_react.createContext)({
+	locale: "en",
+	setLocale: () => void 0,
+	t: (phrase) => phrase
+});
+function I18nProvider({ children }) {
+	const [locale, setLocaleState] = (0, import_react.useState)("en");
+	(0, import_react.useEffect)(() => {
+		const saved = window.localStorage.getItem("jpr-locale");
+		if (saved === "ta" || saved === "en") setLocaleState(saved);
+	}, []);
+	const setLocale = (next) => {
+		setLocaleState(next);
+		window.localStorage.setItem("jpr-locale", next);
+	};
+	const t = (phrase) => locale === "ta" ? ta[phrase] ?? phrase : phrase;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(I18nContext.Provider, {
+		value: {
+			locale,
+			setLocale,
+			t
+		},
+		children
+	});
+}
+function useI18n() {
+	return (0, import_react.useContext)(I18nContext);
+}
+var styles_default = "/assets/styles-DK_Jmk6O.css";
+var Route$12 = createRootRoute({
+	head: () => ({
+		meta: [
+			{ charSet: "utf-8" },
+			{
+				name: "viewport",
+				content: "width=device-width, initial-scale=1"
+			},
+			{ title: "JPR Cars — Self-drive rentals" },
+			{
+				name: "description",
+				content: "Self-drive cars from JPR Cars across Tamil Nadu. Hourly, daily, weekly and monthly. Fares are calculated before you reserve."
+			},
+			{
+				name: "theme-color",
+				content: "#0b0c0e"
+			}
+		],
+		links: [
+			{
+				rel: "icon",
+				type: "image/svg+xml",
+				href: "/favicon.svg"
+			},
+			{
+				rel: "stylesheet",
+				href: styles_default
+			},
+			{
+				rel: "preconnect",
+				href: "https://fonts.googleapis.com"
+			},
+			{
+				rel: "preconnect",
+				href: "https://fonts.gstatic.com",
+				crossOrigin: "anonymous"
+			},
+			{
+				rel: "stylesheet",
+				href: "https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Instrument+Serif:ital@0;1&display=swap"
+			},
+			{
+				rel: "manifest",
+				href: "/__grok/manifest.webmanifest"
+			},
+			{
+				rel: "apple-touch-icon",
+				href: "/__grok/icon-180.png"
+			}
+		]
+	}),
+	component: () => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("html", {
+		lang: "en",
+		suppressHydrationWarning: true,
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("head", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HeadContent, {}) }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("body", { children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PreviewHostBridge, {}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AuthProvider, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(I18nProvider, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Outlet, {}) }) }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Scripts, {})
+		] })]
+	})
+});
+var createSsrRpc = (functionId) => {
+	const url = "/_serverFn/" + functionId;
+	const serverFnMeta = { id: functionId };
+	const fn = async (...args) => {
+		return (await getServerFnById(functionId, { origin: "server" }))(...args);
+	};
+	return Object.assign(fn, {
+		url,
+		serverFnMeta,
+		[TSS_SERVER_FUNCTION]: true
+	});
+};
+var CATS = /* @__PURE__ */ new Set([
+	"hatchback",
+	"sedan",
+	"suv",
+	"muv",
+	"premium"
+]);
+var TRANS = /* @__PURE__ */ new Set(["manual", "automatic"]);
+var FUELS = /* @__PURE__ */ new Set([
+	"petrol",
+	"diesel",
+	"electric"
+]);
+function obj(value) {
+	return value && typeof value === "object" ? value : {};
+}
+function str(value, field) {
+	if (typeof value !== "string" || !value.trim()) throw new Error(`${field} is required.`);
+	return value.trim();
+}
+function opt(value) {
+	return typeof value === "string" ? value.trim() : "";
+}
+function plans(input) {
+	return {
+		kmPlan: input.kmPlan === "unlimited" ? "unlimited" : "fixed",
+		fuelPlan: input.fuelPlan === "inclusive" ? "inclusive" : "exclusive",
+		fulfillment: input.fulfillment === "doorstep" ? "doorstep" : "self"
+	};
+}
+function searchBody(value) {
+	const o = obj(value);
+	const category = CATS.has(opt(o.category)) ? opt(o.category) : "";
+	const transmission = TRANS.has(opt(o.transmission)) ? opt(o.transmission) : "";
+	const fuel = FUELS.has(opt(o.fuel)) ? opt(o.fuel) : "";
+	const seats = opt(o.seats) === "7" ? "7" : opt(o.seats) === "5" ? "5" : "";
+	return {
+		location: opt(o.location),
+		pickup: opt(o.pickup),
+		returnAt: opt(o.returnAt),
+		category,
+		transmission,
+		fuel,
+		seats,
+		...plans(o),
+		coupon: opt(o.coupon).toUpperCase(),
+		slug: opt(o.slug)
+	};
+}
+var getHome = createServerFn({ method: "GET" }).handler(createSsrRpc("058d6772306c008096d09d8412efe24329a9524f881d8b5904e2e90e4aa03315"));
+var searchFleet = createServerFn({ method: "POST" }).validator(searchBody).handler(createSsrRpc("a5c425be030033747e7de6a5b3f85ddc6bacde750e6558b1339c5b7c0ac40f31"));
+var getCar = createServerFn({ method: "POST" }).validator(searchBody).handler(createSsrRpc("2fb9da4d6af6d61b0b3b95e8ee661e5b2d86520ebe07bd8c586efff1f32c5d34"));
+var getPolicies = createServerFn({ method: "GET" }).handler(createSsrRpc("9676a9bb948920011d6e0533e780063ed8eced306d13f28759c6c5d09fd8ecbc"));
+var getAccount = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(createSsrRpc("cd2a769a9cc46c6d8b12da089157710a2c545b4ca991631b26690d5475f7c9d7"));
+var saveProfile = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	return {
+		name: str(o.name, "Name").slice(0, 80),
+		phone: opt(o.phone).slice(0, 20),
+		licence: opt(o.licence).slice(0, 32)
+	};
+}).handler(createSsrRpc("69762d99972238e5a2652a500a017230a99fede6c42539c3cf95ed43f5861781"));
+var createReservation = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const data = searchBody(value);
+	const o = obj(value);
+	return {
+		...data,
+		idempotencyKey: opt(o.idempotencyKey).slice(0, 80)
+	};
+}).handler(createSsrRpc("a8e0da026c47fff3848b0cee99da1ea61d212fdaf6b2bd7f8d825a6355a3c9fd"));
+var getMyBooking = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => str(obj(value).id, "Booking")).handler(createSsrRpc("f510bb486753f231c22e12931085dcc353b2f6dbcd7103db6a44a3166b9ce787"));
+var uploadDocument = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	const kind = o.kind === "identity" ? "identity" : o.kind === "licence" ? "licence" : "";
+	if (!kind) throw new Error("Choose licence or identity.");
+	const mime = str(o.mime, "File type");
+	if (![
+		"image/jpeg",
+		"image/png",
+		"image/webp",
+		"application/pdf"
+	].includes(mime)) throw new Error("Use a JPG, PNG, WEBP or PDF.");
+	const base64 = str(o.base64, "File").replace(/^data:[^;]+;base64,/, "");
+	if (base64.length > 18e5) throw new Error("Keep the file under 1.2 MB.");
+	return {
+		bookingId: str(o.bookingId, "Booking"),
+		kind,
+		mime,
+		filename: str(o.filename, "Filename").slice(0, 120),
+		base64
+	};
+}).handler(createSsrRpc("47b904a92afd51edc33991c81e501952053203a28e3efcbf74c8a934c6d60681"));
+var submitPaymentReference = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	const reference = str(o.reference, "Payment reference");
+	if (reference.length < 4) throw new Error("Enter the reference from your transfer.");
+	return {
+		bookingId: str(o.bookingId, "Booking"),
+		reference: reference.slice(0, 80)
+	};
+}).handler(createSsrRpc("d32ef4f6fbd03d8523bcfaf22d318c4ba1965cbb4c18538c0f5a003419e9d12c"));
+var cancelMyBooking = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => str(obj(value).id, "Booking")).handler(createSsrRpc("f2ea17e2c820088e2197a226a5325125a944786441c2b336fdff9e58585669f0"));
+var requestExtension = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => ({
+	id: str(obj(value).id, "Booking"),
+	returnAt: str(obj(value).returnAt, "Return")
+})).handler(createSsrRpc("17ee51860c23a157fb48e1453433be8ad9901336b7170acba9c4ad3c5e617bb9"));
+var confirmHandover = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => str(obj(value).id, "Booking")).handler(createSsrRpc("a81608a1f63b8227f53b43d496b82c838f55f1329605bfaa5a22e87c22af8c07"));
+var requestReturn = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => str(obj(value).id, "Booking")).handler(createSsrRpc("6683b0dbe5c561373da4c9040790cc036c48ac6be15222acbd7a11599bce6aca"));
+var addReview = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	const rating = Number(o.rating);
+	if (![
+		1,
+		2,
+		3,
+		4,
+		5
+	].includes(rating)) throw new Error("Choose a rating from 1 to 5.");
+	const body = str(o.body, "Review").slice(0, 600);
+	return {
+		id: str(o.id, "Booking"),
+		rating,
+		body
+	};
+}).handler(createSsrRpc("e77d73ec16397286f9e610241103428487a467d1bc4029ca8e6b2af61bf633a1"));
+var createSupport = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	return {
+		category: o.category === "roadside" ? "roadside" : "support",
+		message: str(o.message, "Message").slice(0, 1e3),
+		bookingId: opt(o.bookingId)
+	};
+}).handler(createSsrRpc("db4aac9e03b20782e0d82fd0384c73db217fa8da121d2c3ca1811c753dbfbb7b"));
+var markNotificationsRead = createServerFn({ method: "POST" }).middleware([authMiddleware]).handler(createSsrRpc("28c5b31d6b7b88cff0ca2c25353d1992f5f7604821d8d0b72101dad47929fe88"));
+var getOpsAccess = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(createSsrRpc("19633d9b9482d705e182fa22ca768422bc8ed2511d630b011b70d547af452d72"));
+var claimDesk = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => ({ code: opt(obj(value).code) })).handler(createSsrRpc("8e21302cfeff09404385bf97acd44102783550c5bf5a505c65fc7db5dbcb6de3"));
+var opsOverview = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(createSsrRpc("bc8c82338de3cacce50c33fefa2af51b0769bbb23ccf80bcca3517f4e469c954"));
+var opsFleet = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(createSsrRpc("1391971083551d2eacdc5f23d4e83e4b30388bbe3983140d80df043c624df786"));
+var savePrices = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	const int = (key) => {
+		const n = Number(o[key]);
+		if (!Number.isInteger(n) || n < 0) throw new Error(`${key} must be a whole number of paise.`);
+		return n;
+	};
+	return {
+		slug: str(o.slug, "Model"),
+		hourlyPaise: int("hourlyPaise"),
+		dailyPaise: int("dailyPaise"),
+		weeklyPaise: int("weeklyPaise"),
+		monthlyPaise: int("monthlyPaise"),
+		includedKm: int("includedKm"),
+		extraKmPaise: int("extraKmPaise"),
+		unlimitedPaise: int("unlimitedPaise"),
+		fuelPaise: int("fuelPaise"),
+		weekendPct: int("weekendPct"),
+		minHours: int("minHours"),
+		depositPaise: int("depositPaise")
+	};
+}).handler(createSsrRpc("32bf4212d67d21d370a67ed556aa6d28d15a1477b331616c4b01aaf513faefd6"));
+var addVehicle = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	return {
+		model: str(o.model, "Model"),
+		location: str(o.location, "Desk"),
+		registration: str(o.registration, "Registration").toUpperCase().slice(0, 16),
+		color: str(o.color, "Colour").slice(0, 40),
+		year: Number(o.year),
+		odometer: Number(o.odometer),
+		insurance: opt(o.insurance),
+		puc: opt(o.puc)
+	};
+}).handler(createSsrRpc("c5a309202bb150c5574c562c4ddc7965a2dc2195415cd10bc92c1effcc37b15d"));
+var setVehicleStatus = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const status = opt(obj(value).status);
+	if (![
+		"active",
+		"maintenance",
+		"inactive"
+	].includes(status)) throw new Error("Unknown status.");
+	return {
+		id: str(obj(value).id, "Vehicle"),
+		status
+	};
+}).handler(createSsrRpc("75261ede7d10b36e2ae1c9df8f615efe77d1572af2fed35d55d6732254469aea"));
+var addMaintenance = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	return {
+		vehicleId: str(o.vehicleId, "Vehicle"),
+		kind: str(o.kind, "Kind").slice(0, 80),
+		notes: opt(o.notes).slice(0, 400),
+		startsAt: str(o.startsAt, "Start"),
+		endsAt: str(o.endsAt, "End")
+	};
+}).handler(createSsrRpc("89e41f9f220551ad4336b2c178c326bebf5939c1c23de4635811f1ce0b745ca8"));
+var finishMaintenance = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => str(obj(value).id, "Job")).handler(createSsrRpc("089f49d07004b5477e34c200d8abf54ed4529b7ae8a0fd743bed52d56435c673"));
+createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const url = str(obj(value).url, "Image");
+	if (url.startsWith("data:") && url.length > 9e5) throw new Error("Image is too large.");
+	if (!url.startsWith("data:image/") && !url.startsWith("/")) throw new Error("Use an uploaded image.");
+	return {
+		slug: str(obj(value).slug, "Model"),
+		url
+	};
+}).handler(createSsrRpc("ca58d1b0225825e4dc83f3f63d15baf8d6cfb8b28ee65711b8a2d3b6cd345eb7"));
+var opsBookings = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => opt(obj(value).status)).handler(createSsrRpc("d14e34853ac9e0ee70cc2c9c4fa3451f7affe89dad0afa88b504ecec6043bb2f"));
+var opsBooking = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => str(obj(value).id, "Booking")).handler(createSsrRpc("3f6ebe1aa50cc8d8841ed7e64d6d2c871aa867315e7ff0a58df41eed2102986c"));
+var reviewDocument = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	const decision = o.decision === "approved" ? "approved" : o.decision === "rejected" ? "rejected" : "";
+	if (!decision) throw new Error("Approve or reject the document.");
+	return {
+		id: str(o.id, "Document"),
+		decision,
+		note: opt(o.note).slice(0, 240)
+	};
+}).handler(createSsrRpc("8db0130c7c4ac77cb458b604ae46deda20c49ee52dc469e500c8c595da2de905"));
+var capturePayment = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => ({
+	id: str(obj(value).id, "Booking"),
+	reference: opt(obj(value).reference).slice(0, 80)
+})).handler(createSsrRpc("16051bfa0c5664b8b90106599c30479891daa34d02ad127e17913a7d278b8179"));
+var failPayment = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => str(obj(value).id, "Booking")).handler(createSsrRpc("5df7b3518374f78bdf2d2b1898c9bcb98b9af73e9ce32eb967db2d252b34f330"));
+var reopenPayment = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => str(obj(value).id, "Booking")).handler(createSsrRpc("30b05d31b449ccc6a3028f5522d9ba3cc5d9dc2e03598e1e6fd146ad49df5d07"));
+var markPreparing = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => str(obj(value).id, "Booking")).handler(createSsrRpc("5b0eb872d746b4e940b2b8305487142541c4703e3809757df01fcc95834dbf04"));
+var recordHandover = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	const odometer = Number(o.odometer);
+	const fuel = Number(o.fuel);
+	if (!Number.isInteger(odometer) || odometer < 0) throw new Error("Enter the odometer.");
+	if (!Number.isInteger(fuel) || fuel < 0 || fuel > 100) throw new Error("Fuel is a percentage from 0 to 100.");
+	return {
+		id: str(o.id, "Booking"),
+		odometer,
+		fuel,
+		note: opt(o.note).slice(0, 400),
+		photo: opt(o.photo)
+	};
+}).handler(createSsrRpc("2ec9c1909e8c7ca3fbc4b630fc41d0230c50e67ff360e9f507883a6693268c29"));
+var deskHandover = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => str(obj(value).id, "Booking")).handler(createSsrRpc("705c9b6a80451163bf5134f860e1ab4372953a438d862059ec1b2e11f7082568"));
+var recordReturn = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	const odometer = Number(o.odometer);
+	const fuel = Number(o.fuel);
+	if (!Number.isInteger(odometer) || odometer < 0) throw new Error("Enter the return odometer.");
+	if (!Number.isInteger(fuel) || fuel < 0 || fuel > 100) throw new Error("Fuel is a percentage from 0 to 100.");
+	return {
+		id: str(o.id, "Booking"),
+		odometer,
+		fuel,
+		note: opt(o.note).slice(0, 400),
+		photo: opt(o.photo)
+	};
+}).handler(createSsrRpc("54692eb6e27c24de4836b81e73526eebac5770ce7a88313ef4e61c4cbcb18ccc"));
+var settleBooking = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	const damagePaise = Number(o.damagePaise);
+	if (!Number.isInteger(damagePaise) || damagePaise < 0) throw new Error("Damage assessment must be a whole number of paise.");
+	if (damagePaise > 0 && opt(o.note).length < 3) throw new Error("Describe the damage assessment.");
+	return {
+		id: str(o.id, "Booking"),
+		damagePaise,
+		note: opt(o.note).slice(0, 400),
+		actualReturn: opt(o.actualReturn)
+	};
+}).handler(createSsrRpc("0679b501940db230717f480ed094d964327c2c118c2b691e9c81e688ab93f0a1"));
+var markRefund = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => ({
+	id: str(obj(value).id, "Refund"),
+	decision: opt(obj(value).decision) === "rejected" ? "rejected" : "refunded"
+})).handler(createSsrRpc("007c224972c02c76593bd4ce473abfd94b7fac96351ca348bf1e3066bcfdf9a2"));
+var decideExtension = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => ({
+	id: str(obj(value).id, "Request"),
+	accept: Boolean(obj(value).accept)
+})).handler(createSsrRpc("677cd01a2e4291bc6158c4cb040a863648a85286a02456a10c15666939cbe220"));
+var reassignVehicle = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => ({
+	id: str(obj(value).id, "Booking"),
+	vehicleId: str(obj(value).vehicleId, "Vehicle")
+})).handler(createSsrRpc("25e411af6fe4eca61c939c8da6f2229f0131ce6d1a528b36ce9381623151e088"));
+var createDeskBooking = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const data = searchBody(value);
+	const o = obj(value);
+	return {
+		...data,
+		guestName: str(o.guestName, "Guest name").slice(0, 80),
+		guestPhone: str(o.guestPhone, "Phone").slice(0, 20),
+		reference: opt(o.reference).slice(0, 80),
+		source: o.source === "offline" ? "offline" : "telephone"
+	};
+}).handler(createSsrRpc("04aaf1d5a16a6e022103212b246b367ef1c368b32f7aab5fcb45e4f70d1af9a3"));
+var opsCancel = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => str(obj(value).id, "Booking")).handler(createSsrRpc("82a30ae7e39786cdc704660c72e4c4afa3f68850fbfae519950a8cf0a5cdee53"));
+var savePolicies = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => asPolicy(value)).handler(createSsrRpc("29276a423b91b321cd41d9b9fc9dbafa5d66a05b0ef1796b15cf78ea313d5ae2"));
+var saveSeason = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	const pct = Number(o.surchargePct);
+	if (!Number.isInteger(pct) || pct < 0 || pct > 100) throw new Error("Season percent looks wrong.");
+	return {
+		id: opt(o.id) || crypto.randomUUID(),
+		name: str(o.name, "Name").slice(0, 60),
+		starts: str(o.starts, "Start"),
+		ends: str(o.ends, "End"),
+		pct,
+		active: o.active !== false
+	};
+}).handler(createSsrRpc("1bd847813842d48a3eaa71831176fdc97eda307d72394e9c09ec4709bc4e5238"));
+var saveCoupon = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	const kind = o.kind === "flat" ? "flat" : "percent";
+	const amount = Number(o.amount);
+	if (!Number.isInteger(amount) || amount <= 0) throw new Error("Coupon amount looks wrong.");
+	if (kind === "percent" && amount > 80) throw new Error("Keep a percent coupon at 80 or below.");
+	return {
+		code: str(o.code, "Code").toUpperCase().slice(0, 20),
+		label: str(o.label, "Label").slice(0, 80),
+		kind,
+		amount,
+		minDays: Math.max(1, Number(o.minDays) || 1),
+		maxUses: o.maxUses === "" || o.maxUses == null ? null : Number(o.maxUses),
+		active: o.active !== false
+	};
+}).handler(createSsrRpc("828171567614c7a32a67244fce24b2105c7d58fa6d226b883dfb143431a55a37"));
+var saveLocation = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	const fee = Number(o.deliveryFeePaise);
+	if (!Number.isInteger(fee) || fee < 0) throw new Error("Delivery fee looks wrong.");
+	return {
+		id: opt(o.id) || crypto.randomUUID(),
+		city: str(o.city, "City").slice(0, 40),
+		name: str(o.name, "Name").slice(0, 60),
+		address: str(o.address, "Address").slice(0, 160),
+		lat: Number(o.lat),
+		lng: Number(o.lng),
+		deliveryFeePaise: fee,
+		open: str(o.open, "Opens"),
+		close: str(o.close, "Closes"),
+		active: o.active !== false
+	};
+}).handler(createSsrRpc("702aecbb5b55251e67bf0e210e3d93510950229d51ea403a75716de4f0c2d4e1"));
+var opsCatalog = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(createSsrRpc("fcb624dd4362e246ff0f3354e137d43f9d5c95a6a1b0e56c5dedf89cc4be4300"));
+var setInvite = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => str(obj(value).code, "Code").slice(0, 32)).handler(createSsrRpc("5b27fac2e05c3580219e640dc199f7e072d9fdecaa5b497df9697ccb3a2f5542"));
+var opsCustomers = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(createSsrRpc("087adbd5558097d93786b317c08925a247947fbd2d5d8ec042c134d32f7b2d79"));
+var readDocument = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => str(obj(value).id, "Document")).handler(createSsrRpc("da566a70255ccde075acde4160414c0c4b795da491be2c6db43f2b6d85b114e0"));
+var opsSupport = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(createSsrRpc("e548ebcd9a8ec44c56c95dc9a9c17d38fd3eae32242f568961e0e1b2d3b61c4a"));
+var replySupport = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => {
+	const o = obj(value);
+	const status = o.status === "resolved" ? "resolved" : o.status === "in_progress" ? "in_progress" : "open";
+	return {
+		id: str(o.id, "Request"),
+		reply: str(o.reply, "Reply").slice(0, 800),
+		status
+	};
+}).handler(createSsrRpc("b52cec91db6a8c97d6a311ced26810a5e0231ac3ee5b6116b03a53dcfbd1b5db"));
+var mySupport = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(createSsrRpc("004ebdabcd050d8d7644c170cd649ae9a958e9931e644cdd19f2d1610419a2c5"));
+var exportLedger = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((value) => ({
+	from: str(obj(value).from, "From"),
+	to: str(obj(value).to, "To")
+})).handler(createSsrRpc("0edb17d8baa316d764ec4fda886e640596bb8fc98f9793f0c81560807f4bb44f"));
+var $$splitComponentImporter$8 = () => import("./routes-Blmx065Z.mjs");
+var Route$11 = createFileRoute("/")({
+	loader: () => getHome(),
+	head: () => ({ meta: [{ title: "JPR Cars — Self-drive rentals in Tamil Nadu" }, {
+		name: "description",
+		content: "Reserve a self-drive car from JPR Cars. Hourly, daily, weekly or monthly, with the fare calculated before you commit."
+	}] }),
+	component: lazyRouteComponent($$splitComponentImporter$8, "component")
+});
+var $$splitComponentImporter$7 = () => import("./account-Bz-ld43u.mjs");
+var Route$10 = createFileRoute("/account")({
+	head: () => ({ meta: [{ title: "Account — JPR Cars" }, {
+		name: "robots",
+		content: "noindex"
+	}] }),
+	component: lazyRouteComponent($$splitComponentImporter$7, "component")
+});
+var $$splitComponentImporter$6 = () => import("./fleet-C4Hf7hTe.mjs");
+function readSearch$2(search) {
+	return {
+		location: typeof search.location === "string" ? search.location : "",
+		pickup: typeof search.pickup === "string" ? search.pickup : "",
+		returnAt: typeof search.returnAt === "string" ? search.returnAt : "",
+		category: typeof search.category === "string" ? search.category : "",
+		transmission: typeof search.transmission === "string" ? search.transmission : "",
+		fuel: typeof search.fuel === "string" ? search.fuel : "",
+		seats: typeof search.seats === "string" ? search.seats : "",
+		kmPlan: search.kmPlan === "unlimited" ? "unlimited" : "fixed",
+		fuelPlan: search.fuelPlan === "inclusive" ? "inclusive" : "exclusive",
+		fulfillment: search.fulfillment === "doorstep" ? "doorstep" : "self"
+	};
+}
+var Route$9 = createFileRoute("/fleet")({
+	validateSearch: readSearch$2,
+	loaderDeps: ({ search }) => search,
+	loader: ({ deps }) => searchFleet({ data: deps }),
+	head: () => ({ meta: [{ title: "Fleet — JPR Cars" }, {
+		name: "description",
+		content: "Hatchbacks, sedans, SUVs, MUVs and premium self-drive cars. Filter by transmission, fuel and seats."
+	}] }),
+	component: lazyRouteComponent($$splitComponentImporter$6, "component")
+});
+var $$splitComponentImporter$5 = () => import("./login-Bc9ChsCz.mjs");
+var Route$8 = createFileRoute("/login")({
+	head: () => ({ meta: [{ title: "Sign in — JPR Cars" }] }),
+	component: lazyRouteComponent($$splitComponentImporter$5, "component")
+});
+var $$splitComponentImporter$4 = () => import("./ops-BxnvO5mv.mjs");
+function readSearch$1(search) {
+	const section = search.section;
+	return {
+		section: [
+			"desk",
+			"fleet",
+			"bookings",
+			"pricing",
+			"places",
+			"people",
+			"support"
+		].includes(section) ? section : "desk",
+		id: typeof search.id === "string" ? search.id : ""
+	};
+}
+var Route$7 = createFileRoute("/ops")({
+	validateSearch: readSearch$1,
+	head: () => ({ meta: [{ title: "Operations — JPR Cars" }, {
+		name: "robots",
+		content: "noindex"
+	}] }),
+	component: lazyRouteComponent($$splitComponentImporter$4, "component")
+});
+var $$splitComponentImporter$3 = () => import("./policies-0S2AyEAL.mjs");
+var Route$6 = createFileRoute("/policies")({
+	loader: () => getPolicies(),
+	head: () => ({ meta: [{ title: "Rental terms — JPR Cars" }, {
+		name: "description",
+		content: "Cancellation, deposits, late return, tax and seasonal pricing published by the JPR Cars desk."
+	}] }),
+	component: lazyRouteComponent($$splitComponentImporter$3, "component")
+});
+var Route$5 = createFileRoute("/sitemap.xml")({ server: { handlers: { GET: async ({ request }) => {
+	const origin = new URL(request.url).origin;
+	const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
+		"/",
+		"/fleet",
+		"/policies",
+		"/support",
+		...(await (await getSql())`select slug from models where active = true`).map((m) => `/cars/${m.slug}`)
+	].map((u) => `<url><loc>${origin}${u}</loc></url>`).join("\n")}\n</urlset>`;
+	return new Response(xml, { headers: { "content-type": "application/xml" } });
+} } } });
+var $$splitComponentImporter$2 = () => import("./support-BUH-t7t5.mjs");
+var Route$4 = createFileRoute("/support")({
+	head: () => ({ meta: [{ title: "Support — JPR Cars" }, {
+		name: "description",
+		content: "Reach the JPR Cars desk or request roadside assistance for an active rental."
+	}] }),
+	component: lazyRouteComponent($$splitComponentImporter$2, "component")
+});
+var $$splitComponentImporter$1 = () => import("./bookings._id-DqmGRuWe.mjs");
+var Route$3 = createFileRoute("/bookings/$id")({
+	head: () => ({ meta: [{ title: "Booking — JPR Cars" }, {
+		name: "robots",
+		content: "noindex"
+	}] }),
+	component: lazyRouteComponent($$splitComponentImporter$1, "component")
+});
+var $$splitComponentImporter = () => import("./cars._slug-D2zetGrx.mjs");
+function readSearch(search) {
+	return {
+		location: typeof search.location === "string" ? search.location : "",
+		pickup: typeof search.pickup === "string" ? search.pickup : "",
+		returnAt: typeof search.returnAt === "string" ? search.returnAt : "",
+		kmPlan: search.kmPlan === "unlimited" ? "unlimited" : "fixed",
+		fuelPlan: search.fuelPlan === "inclusive" ? "inclusive" : "exclusive",
+		fulfillment: search.fulfillment === "doorstep" ? "doorstep" : "self",
+		coupon: typeof search.coupon === "string" ? search.coupon : ""
+	};
+}
+var Route$2 = createFileRoute("/cars/$slug")({
+	validateSearch: readSearch,
+	loaderDeps: ({ search }) => search,
+	loader: ({ params, deps }) => getCar({ data: {
+		...deps,
+		slug: params.slug
+	} }),
+	head: ({ params }) => ({ meta: [{ title: `${params.slug} — JPR Cars` }, {
+		name: "description",
+		content: "See the fare, deposit, kilometre allowance and desk for this JPR Cars self-drive car."
+	}] }),
+	component: lazyRouteComponent($$splitComponentImporter, "component")
+});
+var Route$1 = createFileRoute("/api/auth/$")({ server: { handlers: {
+	GET: ({ request }) => auth.handler(request),
+	POST: ({ request }) => auth.handler(request)
+} } });
+async function handleRazorpayWebhook(request) {
+	const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+	if (!secret) return Response.json({ error: "Razorpay webhook is not configured" }, { status: 503 });
+	const raw = await request.text();
+	const signature = request.headers.get("x-razorpay-signature") ?? "";
+	const expected = createHmac("sha256", secret).update(raw).digest("hex");
+	const a = Buffer.from(expected);
+	const b = Buffer.from(signature);
+	if (a.length !== b.length || !timingSafeEqual(a, b)) return new Response("invalid signature", { status: 400 });
+	let event;
+	try {
+		event = JSON.parse(raw);
+	} catch {
+		return new Response("invalid json", { status: 400 });
+	}
+	if (event.event !== "payment.captured") return Response.json({ ignored: true });
+	const entity = event.payload?.payment?.entity;
+	const paymentId = entity?.id;
+	const bookingId = entity?.notes?.booking_id;
+	const amount = entity?.amount;
+	if (!paymentId || !bookingId || typeof amount !== "number") return Response.json({ error: "missing payment fields" }, { status: 400 });
+	const sql = await getSql();
+	if ((await sql`select id from payments where gateway_payment_id = ${paymentId}`).length) return Response.json({
+		ok: true,
+		duplicate: true
+	});
+	const row = (await sql`
+    select id, amount_paise from payments
+    where booking_id = ${bookingId} and kind = 'rent' and status in ('initiated', 'reference_submitted')
+  `)[0];
+	if (!row || row.amount_paise !== amount) {
+		await sql`insert into audit_log (actor_id, action, entity, entity_id, detail)
+      values ('razorpay', 'payment.mismatch', 'booking', ${bookingId}, ${JSON.stringify({
+			paymentId,
+			amount,
+			expected: row?.amount_paise ?? null
+		})}::jsonb)`;
+		return Response.json({
+			ok: false,
+			mismatch: true
+		});
+	}
+	await sql`update payments set status = 'captured', gateway = 'razorpay', gateway_payment_id = ${paymentId}, captured_at = now(), captured_by = 'razorpay'
+    where id = ${row.id} and status in ('initiated', 'reference_submitted')`;
+	await sql`update bookings set status = 'confirmed', expires_at = null, updated_at = now()
+    where id = ${bookingId} and status = 'payment_due'`;
+	await sql`insert into booking_events (id, booking_id, actor_id, from_status, to_status, note)
+    values (${crypto.randomUUID()}, ${bookingId}, 'razorpay', 'payment_due', 'confirmed', ${"Gateway captured " + paymentId})`;
+	return Response.json({ ok: true });
+}
+var Route = createFileRoute("/api/payments/razorpay")({ server: { handlers: { POST: ({ request }) => handleRazorpayWebhook(request) } } });
+var rootRouteChildren = {
+	IndexRoute: Route$11.update({
+		id: "/",
+		path: "/",
+		getParentRoute: () => Route$12
+	}),
+	AccountRoute: Route$10.update({
+		id: "/account",
+		path: "/account",
+		getParentRoute: () => Route$12
+	}),
+	FleetRoute: Route$9.update({
+		id: "/fleet",
+		path: "/fleet",
+		getParentRoute: () => Route$12
+	}),
+	LoginRoute: Route$8.update({
+		id: "/login",
+		path: "/login",
+		getParentRoute: () => Route$12
+	}),
+	OpsRoute: Route$7.update({
+		id: "/ops",
+		path: "/ops",
+		getParentRoute: () => Route$12
+	}),
+	PoliciesRoute: Route$6.update({
+		id: "/policies",
+		path: "/policies",
+		getParentRoute: () => Route$12
+	}),
+	SitemapDotxmlRoute: Route$5.update({
+		id: "/sitemap.xml",
+		path: "/sitemap.xml",
+		getParentRoute: () => Route$12
+	}),
+	SupportRoute: Route$4.update({
+		id: "/support",
+		path: "/support",
+		getParentRoute: () => Route$12
+	}),
+	BookingsIdRoute: Route$3.update({
+		id: "/bookings/$id",
+		path: "/bookings/$id",
+		getParentRoute: () => Route$12
+	}),
+	CarsSlugRoute: Route$2.update({
+		id: "/cars/$slug",
+		path: "/cars/$slug",
+		getParentRoute: () => Route$12
+	}),
+	ApiAuthSplatRoute: Route$1.update({
+		id: "/api/auth/$",
+		path: "/api/auth/$",
+		getParentRoute: () => Route$12
+	}),
+	ApiPaymentsRazorpayRoute: Route.update({
+		id: "/api/payments/razorpay",
+		path: "/api/payments/razorpay",
+		getParentRoute: () => Route$12
+	})
+};
+var routeTree = Route$12._addFileChildren(rootRouteChildren)._addFileTypes();
+var router_exports = /* @__PURE__ */ __exportAll({ getRouter: () => getRouter });
+function getRouter() {
+	return createRouter({
+		routeTree,
+		rewrite: previewPathRewrite(),
+		defaultErrorComponent: AppErrorComponent
+	});
+}
+export { setInvite as $, opsBooking as A, recordHandover as B, getAccount as C, markPreparing as D, markNotificationsRead as E, opsFleet as F, requestReturn as G, reopenPayment as H, opsOverview as I, saveLocation as J, reviewDocument as K, opsSupport as L, opsCancel as M, opsCatalog as N, markRefund as O, opsCustomers as P, saveSeason as Q, readDocument as R, finishMaintenance as S, getOpsAccess as T, replySupport as U, recordReturn as V, requestExtension as W, savePrices as X, savePolicies as Y, saveProfile as Z, createSupport as _, Route$7 as a, exportLedger as b, addMaintenance as c, cancelMyBooking as d, setVehicleStatus as et, capturePayment as f, createReservation as g, createDeskBooking as h, Route$6 as i, useI18n as it, opsBookings as j, mySupport as k, addReview as l, confirmHandover as m, Route$2 as n, submitPaymentReference as nt, Route$9 as o, claimDesk as p, saveCoupon as q, Route$3 as r, uploadDocument as rt, Route$11 as s, router_exports as t, settleBooking as tt, addVehicle as u, decideExtension as v, getMyBooking as w, failPayment as x, deskHandover as y, reassignVehicle as z };
