@@ -5,6 +5,7 @@ import {
   addVehicle,
   capturePayment,
   claimDesk,
+  confirmSettlementPayment,
   createDeskBooking,
   deskHandover,
   decideExtension,
@@ -23,6 +24,8 @@ import {
   opsOverview,
   opsSupport,
   readDocument,
+  readInspectionPhoto,
+  recordChallan,
   recordHandover,
   recordReturn,
   reassignVehicle,
@@ -38,8 +41,9 @@ import {
   setVehicleStatus,
   settleBooking,
 } from "@/lib/jpr/api";
-import { inr, statusLabel, when } from "@/lib/jpr/format";
+import { inr, isoToIstLocal, istLocalToIso, statusLabel, when } from "@/lib/jpr/format";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { DeskSheetForm, HandoverSheetDocument } from "@/components/jpr/handover-sheet";
 import { primaryBtn, ghostBtn } from "@/components/jpr/shell";
 
 type Section = "desk" | "fleet" | "bookings" | "pricing" | "places" | "people" | "support";
@@ -301,22 +305,37 @@ function DeskBooking({ onDone }: { modelsHint?: string; onDone: (s: string) => v
     <form className="mt-8 grid gap-2 md:grid-cols-3" onSubmit={(e) => {
       e.preventDefault();
       const fd = new FormData(e.currentTarget);
+      const locId = String(fd.get("location"));
+      const loc = catalog.locations.find((l) => l.id === locId);
       void createDeskBooking({ data: {
-        slug: String(fd.get("slug")), location: String(fd.get("location")),
-        pickup: new Date(String(fd.get("pickup"))).toISOString(), returnAt: new Date(String(fd.get("return"))).toISOString(),
-        guestName: String(fd.get("name")), guestPhone: String(fd.get("phone")), reference: String(fd.get("reference") || ""),
-        source: "telephone", kmPlan: "fixed", fuelPlan: "exclusive", fulfillment: "self", coupon: "",
-        category: "", transmission: "", fuel: "", seats: "",
+        slug: String(fd.get("slug")),
+        location: locId,
+        pickup: new Date(String(fd.get("pickup"))).toISOString(),
+        returnAt: new Date(String(fd.get("return"))).toISOString(),
+        guestName: String(fd.get("name")),
+        guestPhone: String(fd.get("phone")),
+        deliveryAddress: String(fd.get("address") || ""),
+        reference: String(fd.get("reference") || ""),
+        source: "telephone",
+        kmPlan: "fixed",
+        fuelPlan: "exclusive",
+        fulfillment: loc?.is_hub ? "self" : "doorstep",
+        coupon: "",
+        category: "",
+        transmission: "",
+        fuel: "",
+        seats: "",
       } }).then((res) => onDone(res.public_code)).catch((err: unknown) => onDone(err instanceof Error ? err.message : "Failed"));
     }}>
       <h2 className="font-serif text-2xl md:col-span-3">Telephone booking</h2>
       <select name="slug" className="h-11 border border-white/20 bg-obsidian px-2">{catalog.models.map((m) => <option key={m.slug} value={m.slug}>{m.name}</option>)}</select>
-      <select name="location" className="h-11 border border-white/20 bg-obsidian px-2">{catalog.locations.map((l) => <option key={String(l.id)} value={String(l.id)}>{String(l.name)}</option>)}</select>
+      <select name="location" className="h-11 border border-white/20 bg-obsidian px-2">{catalog.locations.map((l) => <option key={String(l.id)} value={String(l.id)}>{String(l.city)} — {String(l.name)}</option>)}</select>
       <input name="name" placeholder="Guest" className="h-11 border border-white/20 bg-transparent px-3" required />
       <input name="phone" placeholder="Phone" className="h-11 border border-white/20 bg-transparent px-3" required />
+      <input name="address" placeholder="Delivery address (required outside Coimbatore)" className="h-11 border border-white/20 bg-transparent px-3 md:col-span-2" />
       <input name="pickup" type="datetime-local" className="h-11 border border-white/20 bg-transparent px-3" required />
       <input name="return" type="datetime-local" className="h-11 border border-white/20 bg-transparent px-3" required />
-      <input name="reference" placeholder="Payment reference, if already paid" className="h-11 border border-white/20 bg-transparent px-3 md:col-span-2" />
+      <input name="reference" placeholder="Payment reference, if already paid" className="h-11 border border-white/20 bg-transparent px-3" />
       <button className={primaryBtn} type="submit">Create</button>
     </form>
   );
@@ -324,45 +343,151 @@ function DeskBooking({ onDone }: { modelsHint?: string; onDone: (s: string) => v
 
 function BookingEditor({ booking, onChange }: { booking: Awaited<ReturnType<typeof opsBooking>>; onChange: () => void }) {
   const [note, setNote] = useState("");
-  const run = (fn: () => Promise<unknown>) => void fn().then(onChange).catch((err: unknown) => setNote(err instanceof Error ? err.message : "Failed"));
+  const [viewer, setViewer] = useState<{ title: string; mime: string; base64: string } | null>(null);
+  const run = (fn: () => Promise<unknown>) => void fn().then(() => { setNote(""); onChange(); }).catch((err: unknown) => setNote(err instanceof Error ? err.message : "Failed"));
   return (
     <section className="mt-8 border border-white/10 p-4 text-sm">
       <h2 className="font-serif text-3xl">{booking.publicCode}</h2>
-      <p className="text-silver">{statusLabel(booking.status)} · {booking.registration} · {inr(booking.quote.payableNowPaise)}</p>
+      <p className="text-silver">{statusLabel(booking.status)} · {booking.registration ?? "Unassigned"} · {inr(booking.quote.payableNowPaise)} · {booking.customerName} ({booking.customerPhone || "no phone"})</p>
+      <p className="text-xs text-silver">
+        {booking.city} ({booking.deliveryAddress}) · Hire {when(booking.pickupAt)} → {when(booking.returnAt)}
+        {booking.transitHours > 0 ? ` · Blocked ${when(booking.blockStartAt)} → ${when(booking.blockEndAt)}` : ""}
+      </p>
       {note ? <p className="mt-2 text-silver">{note}</p> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         {booking.status === "payment_due" ? <button className={primaryBtn} type="button" onClick={() => run(() => capturePayment({ data: { id: booking.id, reference: "" } }))}>Confirm payment</button> : null}
         {booking.status === "payment_due" ? <button className={ghostBtn} type="button" onClick={() => run(() => failPayment({ data: { id: booking.id } }))}>Payment failed</button> : null}
         {booking.status === "payment_failed" ? <button className={primaryBtn} type="button" onClick={() => run(() => reopenPayment({ data: { id: booking.id } }))}>Reopen payment</button> : null}
         {booking.status === "confirmed" ? <button className={primaryBtn} type="button" onClick={() => run(() => markPreparing({ data: { id: booking.id } }))}>Prepare car</button> : null}
-        {booking.status === "handover" ? <button className={primaryBtn} type="button" onClick={() => run(() => deskHandover({ data: { id: booking.id } }))}>Release car</button> : null}
-        <button className={ghostBtn} type="button" onClick={() => run(() => opsCancel({ data: { id: booking.id } }))}>Cancel</button>
+        {booking.status === "handover" ? <button className={primaryBtn} type="button" onClick={() => run(() => deskHandover({ data: { id: booking.id, signerName: booking.customerName } }))}>Release car</button> : null}
+        {["reserved", "verification", "verification_rejected", "payment_due", "payment_failed", "confirmed", "preparing", "handover"].includes(booking.status) ? (
+          <button className={ghostBtn} type="button" onClick={() => run(() => opsCancel({ data: { id: booking.id } }))}>Cancel</button>
+        ) : null}
       </div>
-      <ul className="mt-3">{booking.documents.map((d) => (
-        <li key={d.id} className="flex flex-wrap gap-2 py-1">
+
+      <ul className="mt-4 space-y-1">{booking.documents.map((d) => (
+        <li key={d.id} className="flex flex-wrap items-center gap-2 py-1">
           <span>{d.kind} · {d.status}</span>
-          <button type="button" className="underline" onClick={() => void readDocument({ data: { id: d.id } }).then((file) => window.open(`data:${file.mime};base64,${file.base64}`))}>Open</button>
+          <button
+            type="button"
+            className="underline"
+            onClick={() => {
+              void readDocument({ data: { id: d.id } })
+                .then((file) => setViewer({ title: `${d.kind} — ${file.filename}`, mime: file.mime, base64: file.base64 }))
+                .catch((err: unknown) => setNote(err instanceof Error ? err.message : "Could not open document"));
+            }}
+          >
+            Open
+          </button>
           <button type="button" className="underline" onClick={() => run(() => reviewDocument({ data: { id: d.id, decision: "approved", note: "" } }))}>Approve</button>
           <button type="button" className="underline" onClick={() => run(() => reviewDocument({ data: { id: d.id, decision: "rejected", note: "Please upload a clearer copy." } }))}>Reject</button>
         </li>
       ))}</ul>
+
+      {booking.photos.length ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {booking.photos.map((p, i) => (
+            <button
+              key={p.id}
+              type="button"
+              className={ghostBtn}
+              onClick={() => {
+                void readInspectionPhoto({ data: { id: p.id } })
+                  .then((file) => setViewer({ title: `${p.phase} photo #${i + 1}`, mime: file.mime, base64: file.base64 }))
+                  .catch((err: unknown) => setNote(err instanceof Error ? err.message : "Could not open photo"));
+              }}
+            >
+              {p.phase} #{i + 1}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {booking.payments.filter((p) => ["initiated", "reference_submitted"].includes(p.status) && ["settlement", "adjustment", "challan"].includes(p.kind)).map((p) => (
+        <div key={p.id} className="mt-3 flex flex-wrap items-center gap-2 border border-white/15 p-2">
+          <span>Open {p.kind}: {inr(p.amount_paise)} ({p.status}{p.reference ? ` · ${p.reference}` : ""})</span>
+          <button type="button" className={primaryBtn} onClick={() => run(() => confirmSettlementPayment({ data: { id: p.id, reference: p.reference ?? "" } }))}>
+            Mark {p.kind} paid
+          </button>
+        </div>
+      ))}
+
       {["preparing", "handover"].includes(booking.status) ? (
-        <ReadingForm label="Handover" onSubmit={(odometer, fuel, text, photo) => run(() => recordHandover({ data: { id: booking.id, odometer, fuel, note: text, photo } }))} />
+        <DeskSheetForm
+          phase="delivery"
+          initial={booking.deliverySheet}
+          defaultAddress={booking.deliveryAddress}
+          onSubmit={(payload) => run(() => recordHandover({ data: { id: booking.id, ...payload } }))}
+        />
       ) : null}
+
       {["active", "returned"].includes(booking.status) ? (
-        <ReadingForm label="Return" onSubmit={(odometer, fuel, text, photo) => run(() => recordReturn({ data: { id: booking.id, odometer, fuel, note: text, photo } }))} />
+        <DeskSheetForm
+          phase="return"
+          initial={booking.returnSheet}
+          onSubmit={(payload) => run(() => recordReturn({ data: { id: booking.id, ...payload } }))}
+        />
       ) : null}
+
       {booking.status === "inspection" ? (
-        <form className="mt-3 flex gap-2" onSubmit={(e) => {
+        <form className="mt-4 grid gap-2 border border-white/15 p-4 md:grid-cols-3" onSubmit={(e) => {
           e.preventDefault();
           const fd = new FormData(e.currentTarget);
-          run(() => settleBooking({ data: { id: booking.id, damagePaise: Number(fd.get("damage") || 0), note: String(fd.get("note") || ""), actualReturn: "" } }));
+          const actualRaw = String(fd.get("actualReturn") || "");
+          run(() => settleBooking({ data: {
+            id: booking.id,
+            actualReturn: actualRaw ? istLocalToIso(actualRaw) : "",
+            fuelRefillPaise: Number(fd.get("fuelRefill") || 0),
+            fastagPaise: Number(fd.get("fastag") || 0),
+            overspeed126Count: Number(fd.get("os126") || 0),
+            overspeed136Count: Number(fd.get("os136") || 0),
+            dirtyReturned: fd.get("dirty") === "on",
+            cleaningPaise: Number(fd.get("cleaning") || 0),
+            damagePaise: Number(fd.get("damage") || 0),
+            downtimeDays: Number(fd.get("downtimeDays") || 0),
+            challanPaise: Number(fd.get("challan") || 0),
+            otherPaise: Number(fd.get("other") || 0),
+            remarks: String(fd.get("remarks") || ""),
+            officeSignedBy: String(fd.get("signedBy") || ""),
+          } }));
         }}>
-          <input name="damage" type="number" placeholder="Damage paise" className="h-11 border border-white/20 bg-transparent px-3" />
-          <input name="note" placeholder="Note" className="h-11 flex-1 border border-white/20 bg-transparent px-3" />
-          <button className={primaryBtn} type="submit">Settle</button>
+          <h3 className="font-serif text-xl md:col-span-3">Final inspection & settlement</h3>
+          <label className="text-xs text-silver">Actual return time (optional)<input name="actualReturn" type="datetime-local" defaultValue={isoToIstLocal(booking.returnAt)} className="mt-1 h-11 w-full border border-white/20 bg-transparent px-2 text-sm text-platinum" /></label>
+          <Num name="fuelRefill" label="Fuel refill paise (+₹500 fee auto)" def={0} />
+          <Num name="fastag" label="FASTag usage paise" def={0} />
+          <Num name="os126" label="Overspeed 126-135 count (₹1,000 ea)" def={0} />
+          <Num name="os136" label="Overspeed >135 count (₹2,500 ea)" def={0} />
+          <label className="flex items-center gap-2 text-xs text-silver pt-5"><input name="dirty" type="checkbox" /> Returned dirty (smoking/alcohol/pets/soil)</label>
+          <Num name="cleaning" label="Cleaning override paise (0 = default)" def={0} />
+          <Num name="damage" label="New damage paise" def={0} />
+          <Num name="downtimeDays" label="Damage downtime days" def={0} />
+          <Num name="challan" label="Traffic challan paise" def={0} />
+          <Num name="other" label="Other charges paise" def={0} />
+          <label className="text-xs text-silver">Desk signature<input name="signedBy" defaultValue={booking.returnSheet?.officeSignedBy ?? ""} placeholder="Operator name" className="mt-1 h-11 w-full border border-white/20 bg-transparent px-2 text-sm text-platinum" /></label>
+          <input name="remarks" placeholder="Inspection / damage remarks" className="h-11 border border-white/20 bg-transparent px-3 md:col-span-2" />
+          <button className={primaryBtn} type="submit">Finalise settlement</button>
         </form>
       ) : null}
+
+      {["active", "returned", "inspection", "settlement", "deposit_refund", "completed"].includes(booking.status) ? (
+        <form className="mt-4 grid gap-2 border border-white/15 p-3 md:grid-cols-4" onSubmit={(e) => {
+          e.preventDefault();
+          const fd = new FormData(e.currentTarget);
+          run(() => recordChallan({ data: {
+            id: booking.id,
+            amountPaise: Number(fd.get("amount") || 0),
+            reference: String(fd.get("reference") || ""),
+            note: String(fd.get("note") || ""),
+          } }));
+        }}>
+          <p className="text-xs text-silver md:col-span-4">Post-return or active traffic challan</p>
+          <input name="amount" type="number" placeholder="Challan paise" className="h-11 border border-white/20 bg-transparent px-3" required />
+          <input name="reference" placeholder="E-challan number" className="h-11 border border-white/20 bg-transparent px-3" />
+          <input name="note" placeholder="Violation details & date" className="h-11 border border-white/20 bg-transparent px-3" required />
+          <button className={ghostBtn} type="submit">Add challan</button>
+        </form>
+      ) : null}
+
       {booking.refunds.map((r) => r.status === "pending" ? <button key={r.id} className={`${ghostBtn} mt-2`} type="button" onClick={() => run(() => markRefund({ data: { id: r.id, decision: "refunded" } }))}>Mark refund {inr(r.amount_paise)}</button> : null)}
       {booking.adjustments.filter((a) => a.kind === "extension" && a.status === "proposed").map((a) => (
         <div key={a.id} className="mt-2 flex gap-2">
@@ -374,31 +499,27 @@ function BookingEditor({ booking, onChange }: { booking: Awaited<ReturnType<type
         <select name="vehicle" className="h-11 border border-white/20 bg-obsidian px-2">{booking.units.map((u) => <option key={u.id} value={u.id}>{u.registration}</option>)}</select>
         <button className={ghostBtn} type="submit">Reassign</button>
       </form>
-    </section>
-  );
-}
 
-function ReadingForm({ label, onSubmit }: { label: string; onSubmit: (odo: number, fuel: number, note: string, photo: string) => void }) {
-  return (
-    <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => {
-      e.preventDefault();
-      const fd = new FormData(e.currentTarget);
-      const file = fd.get("photo");
-      const send = (photo: string) => onSubmit(Number(fd.get("odo")), Number(fd.get("fuel")), String(fd.get("note") || ""), photo);
-      if (file instanceof File && file.size > 0) {
-        const reader = new FileReader();
-        reader.onload = () => send(typeof reader.result === "string" ? reader.result : "");
-        reader.readAsDataURL(file);
-        return;
-      }
-      send("");
-    }}>
-      <input name="odo" type="number" placeholder={`${label} km`} className="h-11 border border-white/20 bg-transparent px-3" required />
-      <input name="fuel" type="number" placeholder="Fuel %" className="h-11 border border-white/20 bg-transparent px-3" required />
-      <input name="note" placeholder="Note" className="h-11 border border-white/20 bg-transparent px-3" />
-      <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="max-w-full text-xs text-silver" />
-      <button className={primaryBtn} type="submit">{label}</button>
-    </form>
+      <div className="mt-6 text-ink">
+        <HandoverSheetDocument booking={booking} />
+      </div>
+
+      {viewer ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <div className="max-h-[90vh] max-w-3xl overflow-auto border border-white/20 bg-obsidian p-4 text-platinum">
+            <div className="mb-3 flex items-center justify-between gap-4">
+              <p className="text-sm">{viewer.title}</p>
+              <button type="button" className={ghostBtn} onClick={() => setViewer(null)}>Close</button>
+            </div>
+            {viewer.mime === "application/pdf" ? (
+              <iframe title={viewer.title} src={`data:application/pdf;base64,${viewer.base64}`} className="h-[75vh] w-[75vw] max-w-2xl bg-paper" />
+            ) : (
+              <img src={`data:${viewer.mime};base64,${viewer.base64}`} alt={viewer.title} className="max-h-[75vh] w-auto object-contain" />
+            )}
+          </div>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -417,11 +538,35 @@ function Pricing() {
         const n = (k: string) => Number(fd.get(k));
         void savePolicies({ data: {
           ...p,
-          gst_pct: n("gst"), free_cancel_hours: n("free"), cancel_fee_pct: n("fee"), cancel_fee_pct_after_start: n("after"),
-          late_per_hour_paise: n("late"), fuel_short_per_10pct_paise: n("fuel"), reservation_hold_minutes: n("hold"),
-          payment_hold_hours: n("pay"), max_days: n("max"), support_phone: String(fd.get("phone")), support_email: String(fd.get("email")),
+          gst_pct: n("gst"),
+          free_cancel_hours: n("free"),
+          cancel_fee_pct: n("fee"),
+          cancel_fee_pct_after_start: n("after"),
+          late_per_hour_paise: n("late"),
+          fuel_short_per_10pct_paise: n("fuel"),
+          fuel_service_fee_paise: n("fuelFee"),
+          delivery_rate_per_km_paise: n("deliveryRate"),
+          default_deposit_paise: n("deposit"),
+          speed_limit_kmh: n("speedLimit"),
+          speed_tier1_max_kmh: n("speedTier1Max"),
+          speed_tier1_fee_paise: n("speedTier1Fee"),
+          speed_tier2_fee_paise: n("speedTier2Fee"),
+          cleaning_fee_paise: n("cleaning"),
+          reservation_hold_minutes: n("hold"),
+          payment_hold_hours: n("pay"),
+          max_days: n("max"),
+          support_phone: String(fd.get("phone")),
+          support_email: String(fd.get("email")),
         } }).then(() => setMsg("Policies saved"));
       }}>
+        <Num name="deliveryRate" label="Delivery paise / km" def={p.delivery_rate_per_km_paise} />
+        <Num name="deposit" label="Default deposit paise" def={p.default_deposit_paise} />
+        <Num name="fuelFee" label="Fuel service fee paise" def={p.fuel_service_fee_paise} />
+        <Num name="speedLimit" label="Speed limit km/h" def={p.speed_limit_kmh} />
+        <Num name="speedTier1Max" label="Tier 1 max km/h" def={p.speed_tier1_max_kmh} />
+        <Num name="speedTier1Fee" label="Overspeed tier 1 paise" def={p.speed_tier1_fee_paise} />
+        <Num name="speedTier2Fee" label="Overspeed tier 2 paise" def={p.speed_tier2_fee_paise} />
+        <Num name="cleaning" label="Cleaning fee paise" def={p.cleaning_fee_paise} />
         <Num name="gst" label="GST %" def={p.gst_pct} />
         <Num name="free" label="Free cancel hours" def={p.free_cancel_hours} />
         <Num name="fee" label="Cancel fee %" def={p.cancel_fee_pct} />
@@ -477,27 +622,70 @@ function Places() {
   useEffect(() => { void opsCatalog().then(setData); }, []);
   if (!data) return <p>…</p>;
   return (
-    <div>
+    <div className="space-y-6">
       <h1 className="font-serif text-4xl">Places</h1>
-      <ul className="mt-4 text-sm">{data.locations.map((l) => <li key={String(l.id)}>{String(l.city)} · {String(l.name)} · {String(l.operating_open)}–{String(l.operating_close)}</li>)}</ul>
-      <form className="mt-6 grid gap-2 md:grid-cols-3" onSubmit={(e) => {
+      <div className="space-y-3">
+        {data.locations.map((l) => (
+          <form key={l.id} className="grid gap-2 border border-white/10 p-3 md:grid-cols-4" onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            void saveLocation({ data: {
+              id: l.id,
+              city: String(fd.get("city")),
+              name: String(fd.get("name")),
+              address: String(fd.get("address")),
+              lat: l.lat,
+              lng: l.lng,
+              isHub: fd.get("isHub") === "on",
+              distanceKm: Number(fd.get("distance") || 0),
+              transitHours: Number(fd.get("transit") || 0),
+              deliveryFeePaise: Number(fd.get("fee") || 0),
+              open: String(fd.get("open")),
+              close: String(fd.get("close")),
+              active: fd.get("active") === "on",
+            } }).then(() => opsCatalog()).then(setData);
+          }}>
+            <input name="city" defaultValue={l.city} className="h-10 border border-white/20 bg-transparent px-2 text-sm" required />
+            <input name="name" defaultValue={l.name} className="h-10 border border-white/20 bg-transparent px-2 text-sm" required />
+            <input name="address" defaultValue={l.address} className="h-10 border border-white/20 bg-transparent px-2 text-sm md:col-span-2" required />
+            <Num name="distance" label="One-way km" def={l.distance_km} />
+            <Num name="transit" label="Transit hours" def={l.transit_hours} />
+            <Num name="fee" label="One-way fee paise" def={l.delivery_fee_paise} />
+            <div className="flex items-end gap-3 text-xs">
+              <label className="flex items-center gap-1"><input name="isHub" type="checkbox" defaultChecked={l.is_hub} /> Hub</label>
+              <label className="flex items-center gap-1"><input name="active" type="checkbox" defaultChecked={l.active} /> Active</label>
+            </div>
+            <input name="open" defaultValue={l.operating_open} className="h-10 border border-white/20 bg-transparent px-2 text-sm" />
+            <input name="close" defaultValue={l.operating_close} className="h-10 border border-white/20 bg-transparent px-2 text-sm" />
+            <button className={ghostBtn} type="submit">Update city</button>
+          </form>
+        ))}
+      </div>
+      <form className="grid gap-2 border-t border-white/10 pt-4 md:grid-cols-3" onSubmit={(e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
         void saveLocation({ data: {
           id: "", city: String(fd.get("city")), name: String(fd.get("name")), address: String(fd.get("address")),
-          lat: Number(fd.get("lat")), lng: Number(fd.get("lng")), deliveryFeePaise: Number(fd.get("fee")),
+          lat: Number(fd.get("lat")), lng: Number(fd.get("lng")),
+          isHub: false,
+          distanceKm: Number(fd.get("distance") || 0),
+          transitHours: Number(fd.get("transit") || 0),
+          deliveryFeePaise: Number(fd.get("fee") || 0),
           open: String(fd.get("open")), close: String(fd.get("close")), active: true,
         } }).then(() => opsCatalog()).then(setData);
       }}>
+        <h2 className="font-serif text-2xl md:col-span-3">Add delivery city</h2>
         <input name="city" placeholder="City" className="h-11 border border-white/20 bg-transparent px-3" required />
-        <input name="name" placeholder="Desk name" className="h-11 border border-white/20 bg-transparent px-3" required />
-        <input name="address" placeholder="Address" className="h-11 border border-white/20 bg-transparent px-3" required />
+        <input name="name" placeholder="Delivery label" className="h-11 border border-white/20 bg-transparent px-3" required />
+        <input name="address" placeholder="Dispatch note / base address" className="h-11 border border-white/20 bg-transparent px-3" required />
         <input name="lat" placeholder="Lat" className="h-11 border border-white/20 bg-transparent px-3" required />
         <input name="lng" placeholder="Lng" className="h-11 border border-white/20 bg-transparent px-3" required />
-        <input name="fee" type="number" placeholder="Delivery paise one way" className="h-11 border border-white/20 bg-transparent px-3" required />
+        <input name="distance" type="number" placeholder="One-way km from Coimbatore" className="h-11 border border-white/20 bg-transparent px-3" required />
+        <input name="transit" type="number" placeholder="Road transit hours each way" className="h-11 border border-white/20 bg-transparent px-3" required />
+        <input name="fee" type="number" placeholder="Fallback fee paise (optional)" defaultValue={0} className="h-11 border border-white/20 bg-transparent px-3" />
         <input name="open" defaultValue="06:00" className="h-11 border border-white/20 bg-transparent px-3" />
         <input name="close" defaultValue="22:00" className="h-11 border border-white/20 bg-transparent px-3" />
-        <button className={primaryBtn} type="submit">Save desk</button>
+        <button className={primaryBtn} type="submit">Add city</button>
       </form>
     </div>
   );

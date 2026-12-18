@@ -4,7 +4,7 @@ import { n as PACKAGE_VERSION, r as getBaseURL, t as GENERIC_OAUTH_ERROR_CODES }
 import { Dt as toKebabCase, Et as capitalizeFirstLetter, f as isSafeUrlScheme, o as createFetch } from "../_libs/@better-auth/core+[...].mjs";
 import { a as atom, i as onSet, n as STORE_UNMOUNT_DELAY, r as onMount, t as listenKeys } from "../_libs/nanostores.mjs";
 import { n as defu } from "../_libs/defu.mjs";
-import { Jt as require_react } from "../_libs/@tanstack/react-router+[...].mjs";
+import { h as require_react } from "../_libs/@tanstack/react-router+[...].mjs";
 // node_modules/.nitro/vite/services/ssr/assets/client-LM-FwMph.js
 var client_LM_FwMph_exports = /* @__PURE__ */ __exportAll({ n: () => client_exports });
 var import_react = /* @__PURE__ */ __toESM(require_react());
@@ -714,9 +714,9 @@ function createDynamicPathProxy(routes, client, knownPathMethods, atoms, atomLis
 * @returns Store value.
 */
 function useStore(store, options = {}) {
-	const snapshotRef = (0, import_react.useRef)(store.get());
+	const snapshotRef = import_react.useRef(store.get());
 	const { keys, deps = [store, keys] } = options;
-	const subscribe = (0, import_react.useCallback)((onChange) => {
+	const subscribe = import_react.useCallback((onChange) => {
 		const emitChange = (value) => {
 			if (snapshotRef.current === value) return;
 			snapshotRef.current = value;
@@ -727,7 +727,7 @@ function useStore(store, options = {}) {
 		return store.listen(emitChange);
 	}, deps);
 	const get = () => snapshotRef.current;
-	return (0, import_react.useSyncExternalStore)(subscribe, get, get);
+	return import_react.useSyncExternalStore(subscribe, get, get);
 }
 function getAtomKey(str) {
 	return `use${capitalizeFirstLetter(str)}`;

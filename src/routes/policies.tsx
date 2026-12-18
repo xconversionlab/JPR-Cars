@@ -1,22 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getPolicies } from "@/lib/jpr/api";
+import { getHome, getPolicies } from "@/lib/jpr/api";
 import { inr } from "@/lib/jpr/format";
 import { useI18n } from "@/lib/jpr/i18n";
 import { Shell } from "@/components/jpr/shell";
 
 export const Route = createFileRoute("/policies")({
-  loader: () => getPolicies(),
+  loader: async () => {
+    const [policies, home] = await Promise.all([getPolicies(), getHome()]);
+    return { ...policies, locations: home.locations };
+  },
   head: () => ({
     meta: [
       { title: "Rental terms — JPR Cars" },
-      { name: "description", content: "Cancellation, deposits, late return, tax and seasonal pricing published by the JPR Cars desk." },
+      { name: "description", content: "Coimbatore hub, outstation deliveries, deposits, distance allowance, speed limits, fuel, damage, challans and tax published by the JPR Cars desk." },
     ],
   }),
   component: PoliciesPage,
 });
 
 function PoliciesPage() {
-  const { policy, seasons } = Route.useLoaderData();
+  const { policy, seasons, locations } = Route.useLoaderData();
   const { t } = useI18n();
   return (
     <Shell>
@@ -26,8 +29,47 @@ function PoliciesPage() {
         <p className="mt-4 text-sm text-mist">{t("Every fee below is read from the operations desk. The website does not keep a private copy.")}</p>
         <div className="mt-8 space-y-6 text-sm">
           <section>
+            <h2 className="font-serif text-2xl">{t("Coimbatore hub and deliveries")}</h2>
+            <p className="mt-2">
+              The only hub is Coimbatore (48 DB Road, RS Puram). Collection in Coimbatore is free. Outstation deliveries are driven from Coimbatore and billed at {inr(policy.delivery_rate_per_km_paise)}/km of the one-way distance for the journey out and again for the journey back. The car is blocked for that road time as well as the hire.
+            </p>
+            <ul className="mt-2 space-y-1 text-mist">
+              {locations.map((l) => (
+                <li key={l.id}>
+                  {l.city} ({l.name}): {l.is_hub ? "Hub — ₹0 collection" : `${l.distance_km} km · ${l.transit_hours} hours each way · ${inr(l.distance_km * policy.delivery_rate_per_km_paise)} out + ${inr(l.distance_km * policy.delivery_rate_per_km_paise)} back`}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section>
             <h2 className="font-serif text-2xl">{t("Refundable security deposit")}</h2>
-            <p className="mt-2 text-mist">{t("Shown on each car. It is not a fare. It is held, then released after inspection.")}</p>
+            <p className="mt-2">{inr(policy.default_deposit_paise)} standard deposit, refunded after the final bill less anything still due.</p>
+          </section>
+          <section>
+            <h2 className="font-serif text-2xl">{t("Distance and road time")}</h2>
+            <p className="mt-2">300 km included per 24 hours; extra kilometre charges apply per model tariff (standard ₹8/km). Extensions use the same tariff and extend the road-time block.</p>
+          </section>
+          <section>
+            <h2 className="font-serif text-2xl">{t("Fuel return")}</h2>
+            <p className="mt-2">Fuel must be returned at the handover level. If not, the customer pays the refill cost plus {inr(policy.fuel_service_fee_paise)}.</p>
+          </section>
+          <section>
+            <h2 className="font-serif text-2xl">{t("Speed limit")}</h2>
+            <p className="mt-2">
+              Maximum speed {policy.speed_limit_kmh} km/h. Each occurrence from {policy.speed_limit_kmh + 1} to {policy.speed_tier1_max_kmh} km/h is {inr(policy.speed_tier1_fee_paise)}. Each occurrence above {policy.speed_tier1_max_kmh} km/h is {inr(policy.speed_tier2_fee_paise)}.
+            </p>
+          </section>
+          <section>
+            <h2 className="font-serif text-2xl">{t("Cabin and cleaning")}</h2>
+            <p className="mt-2">No smoking, no alcohol, no pets inside the vehicle. Cleaning ({inr(policy.cleaning_fee_paise)} standard) is charged if the car is returned dirty.</p>
+          </section>
+          <section>
+            <h2 className="font-serif text-2xl">{t("Damage and downtime")}</h2>
+            <p className="mt-2">New damage is charged to the customer, including downtime at the vehicle&apos;s daily tariff. Accident-scene photographs are required when it is safe to take them.</p>
+          </section>
+          <section>
+            <h2 className="font-serif text-2xl">{t("Traffic challans")}</h2>
+            <p className="mt-2">{t("All traffic challans during the hire period belong to the customer, including challans notified after return.")}</p>
           </section>
           <section>
             <h2 className="font-serif text-2xl">{t("Cancellation")}</h2>

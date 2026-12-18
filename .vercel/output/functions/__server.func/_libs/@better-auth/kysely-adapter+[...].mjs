@@ -2210,6 +2210,19 @@ var OnConflictUpdateBuilder = class OnConflictUpdateBuilder {
 		return this.#props.onConflictNode;
 	}
 };
+// node_modules/kysely/dist/esm/parser/explain-parser.js
+var EXPLAIN_FORMATS = [
+	"text",
+	"xml",
+	"json",
+	"yaml",
+	"traditional",
+	"tree"
+];
+function parseExplainFormat(format) {
+	if (format === void 0 || EXPLAIN_FORMATS.includes(format)) return format;
+	throw new Error(`invalid ExplainFormat ${format}`);
+}
 // node_modules/kysely/dist/esm/operation-node/top-node.js
 /**
 * @internal
@@ -3347,7 +3360,7 @@ var InsertQueryBuilder = class InsertQueryBuilder {
 	async explain(format, options) {
 		return await new InsertQueryBuilder({
 			...this.#props,
-			queryNode: QueryNode.cloneWithExplain(this.#props.queryNode, format, options)
+			queryNode: QueryNode.cloneWithExplain(this.#props.queryNode, parseExplainFormat(format), options)
 		}).execute();
 	}
 };
@@ -3843,7 +3856,7 @@ var DeleteQueryBuilder = class {
 	async explain(format, options) {
 		return await new _a$2({
 			...this.#props,
-			queryNode: QueryNode.cloneWithExplain(this.#props.queryNode, format, options)
+			queryNode: QueryNode.cloneWithExplain(this.#props.queryNode, parseExplainFormat(format), options)
 		}).execute();
 	}
 };
@@ -4342,7 +4355,7 @@ var UpdateQueryBuilder = class {
 	async explain(format, options) {
 		return await new _a$1({
 			...this.#props,
-			queryNode: QueryNode.cloneWithExplain(this.#props.queryNode, format, options)
+			queryNode: QueryNode.cloneWithExplain(this.#props.queryNode, parseExplainFormat(format), options)
 		}).execute();
 	}
 };
@@ -5902,6 +5915,12 @@ var MergeQueryBuilder = class MergeQueryBuilder {
 			...this.#props,
 			queryNode: QueryNode.cloneWithOutput(this.#props.queryNode, parseSelectAll(table))
 		});
+	}
+	toOperationNode() {
+		return this.#props.executor.transformQuery(this.#props.queryNode, this.#props.queryId);
+	}
+	compile() {
+		return this.#props.executor.compileQuery(this.toOperationNode(), this.#props.queryId);
 	}
 };
 var WheneableMergeQueryBuilder = class WheneableMergeQueryBuilder {
@@ -7523,7 +7542,7 @@ var SelectQueryBuilderImpl = class {
 	async explain(format, options) {
 		return await new _a({
 			...this.#props,
-			queryNode: QueryNode.cloneWithExplain(this.#props.queryNode, format, options)
+			queryNode: QueryNode.cloneWithExplain(this.#props.queryNode, parseExplainFormat(format), options)
 		}).execute();
 	}
 };
@@ -11772,20 +11791,91 @@ var RuntimeDriver = class {
 		return performanceNow() - startTime;
 	}
 };
-// node_modules/kysely/dist/esm/driver/aborted-transaction-error.js
-var ABORTED_TRANSACTION_ERROR = Symbol.for("kysely.AbortedTransactionError");
+// node_modules/kysely/dist/esm/driver/errors.js
+var ABORTED_TRANSACTION_ERROR_PROPERTY = Symbol.for("kysely.AbortedTransactionError");
 /**
-* Thrown when the database rolls back a transaction instead of committing it.
+* Thrown when attempting to use a transaction that the database has aborted,
+* or when committing rolls back without a database error.
 */
 var AbortedTransactionError = class extends Error {
 	name = "AbortedTransactionError";
-	[ABORTED_TRANSACTION_ERROR] = true;
-	constructor() {
-		super("Transaction was rolled back instead of committed");
+	constructor(options) {
+		super(withCauseMessage("Transaction was aborted", options), options);
+		markAsAbortedTransactionErrorOrThrow(this);
 	}
 };
+/**
+* Returns `true` if the error is an {@link AbortedTransactionError}, or a database
+* error marked with {@link markAsAbortedTransactionErrorOrThrow}.
+*
+* Recognizes errors created or marked by any copy of Kysely.
+*/
 function isAbortedTransactionError(error) {
-	return isObject(error) && ABORTED_TRANSACTION_ERROR in error;
+	return isMarked(error, ABORTED_TRANSACTION_ERROR_PROPERTY);
+}
+/**
+* Marks a database error as having aborted the current transaction.
+*
+* For use in {@link DatabaseConnection} implementations when a failing query
+* ends the current transaction, so Kysely can mark the transaction as aborted.
+*
+* If the database rolls back without reporting an error, throw
+* {@link AbortedTransactionError} instead.
+*
+* Throws {@link AbortedTransactionError}, with the error as its `cause`, if the
+* error cannot be marked (e.g. it is frozen or not an object).
+*/
+function markAsAbortedTransactionErrorOrThrow(error) {
+	mark(error, ABORTED_TRANSACTION_ERROR_PROPERTY, AbortedTransactionError);
+}
+var COMMITTED_TRANSACTION_ERROR_PROPERTY = Symbol.for("kysely.CommittedTransactionError");
+/**
+* Thrown when attempting to use a transaction that is already committed.
+*/
+var CommittedTransactionError = class extends Error {
+	name = "CommittedTransactionError";
+	constructor(options) {
+		super(withCauseMessage("Transaction is already committed", options), options);
+		markAsCommittedTransactionErrorOrThrow(this);
+	}
+};
+/**
+* Returns `true` if the error is a {@link CommittedTransactionError}, or an
+* error marked with {@link markAsCommittedTransactionErrorOrThrow}.
+*
+* Recognizes errors created or marked by any copy of Kysely.
+*/
+function isCommittedTransactionError(error) {
+	return isMarked(error, COMMITTED_TRANSACTION_ERROR_PROPERTY);
+}
+/**
+* Marks an error as reporting that the current transaction is already
+* committed.
+*
+* For use in {@link DatabaseConnection} implementations when a failing query
+* or commit shows the current transaction was already committed (e.g. by
+* another library sharing the connection), so Kysely can mark the transaction
+* as committed.
+*
+* If there is no error to rethrow, throw {@link CommittedTransactionError}
+* instead.
+*
+* Throws {@link CommittedTransactionError}, with the error as its `cause`, if
+* the error cannot be marked (e.g. it is frozen or not an object).
+*/
+function markAsCommittedTransactionErrorOrThrow(error) {
+	mark(error, COMMITTED_TRANSACTION_ERROR_PROPERTY, CommittedTransactionError);
+}
+function withCauseMessage(message, options) {
+	const cause = options?.cause;
+	return isObject(cause) && isString(cause.message) ? `${message}: ${cause.message}` : message;
+}
+function isMarked(error, property) {
+	return isObject(error) && property in error;
+}
+function mark(error, property, ErrorClass) {
+	if (!isObject(error) || !Object.isExtensible(error)) throw new ErrorClass({ cause: error });
+	Object.defineProperty(error, property, { value: true });
 }
 // node_modules/kysely/dist/esm/driver/single-connection-provider.js
 var ignoreError = () => {};
@@ -12015,6 +12105,13 @@ var Kysely = class Kysely extends QueryCreator {
 	* 3. the exception is thrown again.
 	* Otherwise the transaction is committed.
 	*
+	* Before committing, waits for the transaction's inflight and queued queries
+	* to finish. Before rolling back, waits only for the query that's already
+	* running, and rejects the queued ones. Once the transaction starts
+	* committing or rolling back, new queries are rejected. An open stream counts
+	* as an inflight query, so a stream that is neither exhausted nor closed when
+	* the callback returns keeps the transaction from finishing.
+	*
 	* The callback function passed to the {@link TransactionBuilder.execute | execute}
 	* method gets the transaction object as its only argument. The transaction is
 	* of type {@link Transaction} which inherits {@link Kysely}. Any query
@@ -12128,7 +12225,9 @@ var Kysely = class Kysely extends QueryCreator {
 	*
 	*   // ...
 	* } catch (error) {
-	*   await trx.rollback().execute()
+	*   if (!trx.isCommitted && !trx.isRolledBack) {
+	*     await trx.rollback().execute()
+	*   }
 	* }
 	* ```
 	*
@@ -12184,7 +12283,9 @@ var Kysely = class Kysely extends QueryCreator {
 	*
 	*   await trx.commit().execute()
 	* } catch (error) {
-	*   await trx.rollback().execute()
+	*   if (!trx.isCommitted && !trx.isRolledBack) {
+	*     await trx.rollback().execute()
+	*   }
 	* }
 	* ```
 	*/
@@ -12193,6 +12294,14 @@ var Kysely = class Kysely extends QueryCreator {
 	}
 	/**
 	* Provides a kysely instance bound to a single database connection.
+	*
+	* Before releasing the connection, waits for the callback's ongoing queries
+	* to finish. Streams must be exhausted or closed, and controlled transactions
+	* committed or rolled back, before the callback returns. When consuming a
+	* stream with `for await`, exit the loop before returning.
+	*
+	* Queries started through the provided kysely instance after the callback
+	* settles are rejected.
 	*
 	* ### Examples
 	*
@@ -12370,14 +12479,38 @@ var ConnectionBuilder = class {
 	}
 	async execute(callback) {
 		return this.#props.executor.provideConnection(async (connection) => {
-			const executor = this.#props.executor.withConnectionProvider(new SingleConnectionProvider(connection));
-			return await callback(new Kysely({
+			const connectionState = { status: "active" };
+			const connectionProvider = new SingleConnectionProvider(connection);
+			const executor = this.#props.executor.withConnectionProvider({ provideConnection: (consumer) => {
+				assertNotReleased(connectionState);
+				return connectionProvider.provideConnection(async (connection) => {
+					assertNotReleased(connectionState);
+					return await consumer(connection);
+				});
+			} });
+			const db = new Kysely({
 				...this.#props,
 				executor
-			}));
+			});
+			try {
+				const result = await callback(db);
+				await executor.provideConnection(async () => {
+					connectionState.status = "released";
+				});
+				return result;
+			} catch (error) {
+				connectionState.status = "releasing";
+				await connectionProvider.provideConnection(async () => {
+					connectionState.status = "released";
+				});
+				throw error;
+			}
 		});
 	}
 };
+function assertNotReleased(connectionState) {
+	if (connectionState.status !== "active") throw new Error("Connection is already released");
+}
 var TransactionBuilder = class TransactionBuilder {
 	#props;
 	constructor(props) {
@@ -12404,7 +12537,8 @@ var TransactionBuilder = class TransactionBuilder {
 		validateTransactionSettings(settings);
 		return this.#props.executor.provideConnection(async (connection) => {
 			const transactionState = { status: "active" };
-			const executor = new NotCommittedOrRolledBackAssertingExecutor(this.#props.executor.withConnectionProvider(new SingleConnectionProvider(connection)), transactionState);
+			const connectionProvider = new SingleConnectionProvider(connection);
+			const executor = new NotCommittedOrRolledBackAssertingExecutor(this.#props.executor.withConnectionProvider(connectionProvider), transactionState);
 			const transaction = new Transaction({
 				...kyselyProps,
 				executor
@@ -12414,14 +12548,25 @@ var TransactionBuilder = class TransactionBuilder {
 				await this.#props.driver.beginTransaction(connection, settings);
 				transactionBegun = true;
 				const result = await callback(transaction);
-				await this.#props.driver.commitTransaction(connection);
-				transactionState.status = "committed";
+				if (transactionState.status === "aborted") throw new AbortedTransactionError();
+				if (transactionState.status === "committed") throw new CommittedTransactionError();
+				transactionState.status = "committing";
+				await connectionProvider.provideConnection(async (connection) => {
+					if (transactionState.status !== "committing") assertNotCommittedOrRolledBack(transactionState);
+					await this.#props.driver.commitTransaction(connection);
+					transactionState.status = "committed";
+				});
 				return result;
 			} catch (error) {
-				if (isAbortedTransactionError(error)) transactionState.status = "aborted";
-				else if (transactionBegun) {
-					await this.#props.driver.rollbackTransaction(connection);
-					transactionState.status = "rolled back";
+				endTransactionOnError(transactionState, error);
+				if (transactionBegun && (transactionState.status === "active" || transactionState.status === "committing")) {
+					transactionState.status = "rolling back";
+					await connectionProvider.provideConnection(async (connection) => {
+						if (transactionState.status === "rolling back") {
+							await this.#props.driver.rollbackTransaction(connection);
+							transactionState.status = "rolled back";
+						}
+					});
 				}
 				throw error;
 			}
@@ -12462,7 +12607,10 @@ var ControlledTransactionBuilder = class ControlledTransactionBuilder {
 		return new ControlledTransaction({
 			...props,
 			connection,
-			transactionState: { status: "active" },
+			transactionState: {
+				status: "active",
+				release: connection.release
+			},
 			executor: this.#props.executor.withConnectionProvider(new SingleConnectionProvider(connection.connection))
 		});
 	}
@@ -12470,6 +12618,7 @@ var ControlledTransactionBuilder = class ControlledTransactionBuilder {
 var ControlledTransaction = class ControlledTransaction extends Transaction {
 	#props;
 	#compileQuery;
+	#connectionProvider;
 	constructor(props) {
 		const controlledState = props.transactionState ?? { status: "active" };
 		const controlledProps = {
@@ -12480,6 +12629,7 @@ var ControlledTransaction = class ControlledTransaction extends Transaction {
 		const { connection, transactionState, ...transactionProps } = controlledProps;
 		super(transactionProps);
 		this.#props = freeze(controlledProps);
+		this.#connectionProvider = NotCommittedOrRolledBackAssertingExecutor[PRIVATE_EXECUTOR_GETTER](controlledProps.executor);
 		const queryId = createQueryId();
 		this.#compileQuery = (node) => controlledProps.executor.compileQuery(node, queryId);
 	}
@@ -12493,11 +12643,22 @@ var ControlledTransaction = class ControlledTransaction extends Transaction {
 	* Commits the transaction.
 	*
 	* If the database rolls back instead of committing, marks the transaction
-	* as rolled back, releases the connection and throws {@link AbortedTransactionError}.
+	* as aborted, releases the connection and throws the database error, or
+	* {@link AbortedTransactionError} if the database did not report an error.
 	*
-	* Waits for ongoing queries to finish. Streams must be exhausted or closed
-	* before awaiting this command. When consuming a stream with `for await`,
-	* exit the loop before committing.
+	* If the driver reports that the transaction is already committed (e.g. by
+	* another library sharing the connection), marks the transaction as
+	* committed, releases the connection and throws the error, so
+	* {@link isCommitted} is `true` even though this command failed.
+	*
+	* If committing fails in any other way, the transaction is in an unknown
+	* state: it might still be open, or the database might have ended it. Every
+	* action except {@link rollback} is rejected, so it can only be rolled back.
+	*
+	* Waits for inflight and queued queries to finish. Queries started after
+	* this command are rejected. Streams must be exhausted or closed before
+	* awaiting this command. When consuming a stream with `for await`, exit the
+	* loop before committing.
 	*
 	* See {@link rollback}.
 	*
@@ -12514,7 +12675,9 @@ var ControlledTransaction = class ControlledTransaction extends Transaction {
 	*
 	*   await trx.commit().execute()
 	* } catch (error) {
-	*   await trx.rollback().execute()
+	*   if (!trx.isCommitted && !trx.isRolledBack) {
+	*     await trx.rollback().execute()
+	*   }
 	* }
 	*
 	* async function doSomething(kysely: Kysely<Database>) {}
@@ -12522,17 +12685,19 @@ var ControlledTransaction = class ControlledTransaction extends Transaction {
 	*/
 	commit() {
 		return new Command(async () => {
-			await this.#props.executor.provideConnection(async (connection) => {
+			const { transactionState } = this.#props;
+			assertNotCommittedOrRolledBack(transactionState);
+			transactionState.status = "committing";
+			await this.#connectionProvider.provideConnection(async (connection) => {
+				if (transactionState.status !== "committing") assertNotCommittedOrRolledBack(transactionState);
 				try {
 					await this.#props.driver.commitTransaction(connection);
+					transactionState.status = "committed";
 				} catch (error) {
-					if (isAbortedTransactionError(error)) {
-						this.#props.transactionState.status = "aborted";
-						this.#props.connection.release();
-					}
+					endTransactionOnError(transactionState, error);
+					if (transactionState.status === "committing") transactionState.status = "unknown";
 					throw error;
 				}
-				this.#props.transactionState.status = "committed";
 				this.#props.connection.release();
 			});
 		});
@@ -12540,15 +12705,21 @@ var ControlledTransaction = class ControlledTransaction extends Transaction {
 	/**
 	* Rolls back the transaction.
 	*
-	* If a commit already reported that the database rolled back the transaction,
-	* succeeds without sending another rollback command.
+	* Throws {@link AbortedTransactionError} if a query or commit already reported
+	* that the database rolled back the transaction. The connection is already
+	* released in that case, and {@link isRolledBack} is `true`.
+	*
+	* Throws {@link CommittedTransactionError} if the transaction is already
+	* committed, including when a query or commit reported it. The connection is
+	* already released in that case, and {@link isCommitted} is `true`.
 	*
 	* The connection is released even if the rollback fails, so the transaction
 	* cannot be used afterwards in either case.
 	*
-	* Waits for ongoing queries to finish. Streams must be exhausted or closed
-	* before awaiting this command. When consuming a stream with `for await`,
-	* exit the loop before rolling back.
+	* Waits for the query that's already running to finish. Queries waiting for
+	* the connection, and queries started after this command, are rejected.
+	* Streams must be exhausted or closed before awaiting this command. When
+	* consuming a stream with `for await`, exit the loop before rolling back.
 	*
 	* See {@link commit} and {@link rollbackToSavepoint}.
 	*
@@ -12565,7 +12736,9 @@ var ControlledTransaction = class ControlledTransaction extends Transaction {
 	*
 	*   await trx.commit().execute()
 	* } catch (error) {
-	*   await trx.rollback().execute()
+	*   if (!trx.isCommitted && !trx.isRolledBack) {
+	*     await trx.rollback().execute()
+	*   }
 	* }
 	*
 	* async function doSomething(kysely: Kysely<Database>) {}
@@ -12573,12 +12746,15 @@ var ControlledTransaction = class ControlledTransaction extends Transaction {
 	*/
 	rollback() {
 		return new Command(async () => {
-			if (this.#props.transactionState.status === "aborted") return;
-			await this.#props.executor.provideConnection(async (connection) => {
+			const { transactionState } = this.#props;
+			if (transactionState.status !== "unknown") assertNotCommittedOrRolledBack(transactionState);
+			transactionState.status = "rolling back";
+			await this.#connectionProvider.provideConnection(async (connection) => {
+				if (transactionState.status !== "rolling back") assertNotCommittedOrRolledBack(transactionState);
 				try {
 					await this.#props.driver.rollbackTransaction(connection);
 				} finally {
-					this.#props.transactionState.status = "rolled back";
+					transactionState.status = "rolled back";
 					this.#props.connection.release();
 				}
 			});
@@ -12619,6 +12795,7 @@ var ControlledTransaction = class ControlledTransaction extends Transaction {
 	*/
 	savepoint(savepointName) {
 		return new Command(async () => {
+			assertNotCommittedOrRolledBack(this.#props.transactionState);
 			await this.#props.executor.provideConnection(async (connection) => {
 				await this.#props.driver.savepoint?.(connection, savepointName, this.#compileQuery);
 			});
@@ -12661,6 +12838,7 @@ var ControlledTransaction = class ControlledTransaction extends Transaction {
 	*/
 	rollbackToSavepoint(savepointName) {
 		return new Command(async () => {
+			assertNotCommittedOrRolledBack(this.#props.transactionState);
 			await this.#props.executor.provideConnection(async (connection) => {
 				await this.#props.driver.rollbackToSavepoint?.(connection, savepointName, this.#compileQuery);
 			});
@@ -12708,6 +12886,7 @@ var ControlledTransaction = class ControlledTransaction extends Transaction {
 	*/
 	releaseSavepoint(savepointName) {
 		return new Command(async () => {
+			assertNotCommittedOrRolledBack(this.#props.transactionState);
 			await this.#props.executor.provideConnection(async (connection) => {
 				await this.#props.driver.releaseSavepoint?.(connection, savepointName, this.#compileQuery);
 			});
@@ -12748,22 +12927,22 @@ var Command = class {
 		return await this.#cb();
 	}
 };
-function assertNotCommittedOrRolledBack(transactionState) {
-	if (transactionState.status === "committed") throw new Error("Transaction is already committed");
-	if (transactionState.status !== "active") throw new Error("Transaction is already rolled back");
-}
 /**
 * An executor wrapper that asserts that the transaction state is not committed
 * or rolled back when a query is executed.
 *
 * @internal
 */
+var PRIVATE_EXECUTOR_GETTER = Symbol("privateExecutorGetter");
 var NotCommittedOrRolledBackAssertingExecutor = class NotCommittedOrRolledBackAssertingExecutor {
 	#executor;
 	#transactionState;
 	constructor(executor, transactionState) {
-		this.#executor = executor instanceof NotCommittedOrRolledBackAssertingExecutor ? executor.#executor : executor;
+		this.#executor = NotCommittedOrRolledBackAssertingExecutor[PRIVATE_EXECUTOR_GETTER](executor);
 		this.#transactionState = transactionState;
+	}
+	static [PRIVATE_EXECUTOR_GETTER](executor) {
+		return executor instanceof NotCommittedOrRolledBackAssertingExecutor ? executor.#executor : executor;
 	}
 	get adapter() {
 		return this.#executor.adapter;
@@ -12778,19 +12957,41 @@ var NotCommittedOrRolledBackAssertingExecutor = class NotCommittedOrRolledBackAs
 		return this.#executor.compileQuery(node, queryId);
 	}
 	provideConnection(consumer) {
-		assertNotCommittedOrRolledBack(this.#transactionState);
+		try {
+			if (this.#transactionState.status !== "unknown") assertNotCommittedOrRolledBack(this.#transactionState);
+		} catch (error) {
+			const { status } = this.#transactionState;
+			if (status === "committing" || status === "rolling back") return Promise.reject(error);
+			throw error;
+		}
 		return this.#executor.provideConnection(async (connection) => {
-			assertNotCommittedOrRolledBack(this.#transactionState);
-			return await consumer(connection);
+			const { status } = this.#transactionState;
+			if (status !== "committing" && status !== "unknown") assertNotCommittedOrRolledBack(this.#transactionState);
+			try {
+				return await consumer(connection);
+			} catch (error) {
+				endTransactionOnError(this.#transactionState, error);
+				throw error;
+			}
 		});
 	}
-	executeQuery(compiledQuery) {
+	async executeQuery(compiledQuery) {
 		assertNotCommittedOrRolledBack(this.#transactionState);
-		return this.#executor.withConnectionProvider(this).executeQuery(compiledQuery);
+		try {
+			return await this.#executor.withConnectionProvider(this).executeQuery(compiledQuery);
+		} catch (error) {
+			endTransactionOnError(this.#transactionState, error);
+			throw error;
+		}
 	}
-	stream(compiledQuery, chunkSize) {
+	async *stream(compiledQuery, chunkSize) {
 		assertNotCommittedOrRolledBack(this.#transactionState);
-		return this.#executor.withConnectionProvider(this).stream(compiledQuery, chunkSize);
+		try {
+			yield* this.#executor.withConnectionProvider(this).stream(compiledQuery, chunkSize);
+		} catch (error) {
+			endTransactionOnError(this.#transactionState, error);
+			throw error;
+		}
 	}
 	withConnectionProvider(connectionProvider) {
 		return new NotCommittedOrRolledBackAssertingExecutor(this.#executor.withConnectionProvider(connectionProvider), this.#transactionState);
@@ -12808,6 +13009,20 @@ var NotCommittedOrRolledBackAssertingExecutor = class NotCommittedOrRolledBackAs
 		return new NotCommittedOrRolledBackAssertingExecutor(this.#executor.withoutPlugins(), this.#transactionState);
 	}
 };
+function assertNotCommittedOrRolledBack(transactionState) {
+	if (transactionState.status === "aborted") throw new AbortedTransactionError();
+	if (transactionState.status === "committed") throw new CommittedTransactionError();
+	if (transactionState.status === "committing") throw new Error("Transaction is already committing");
+	if (transactionState.status === "unknown") throw new Error("Transaction is in an unknown state");
+	if (transactionState.status !== "active") throw new Error("Transaction is already rolled back");
+}
+function endTransactionOnError(transactionState, error) {
+	if (transactionState.status !== "active" && transactionState.status !== "committing" && transactionState.status !== "rolling back") return;
+	if (isAbortedTransactionError(error)) transactionState.status = "aborted";
+	else if (isCommittedTransactionError(error)) transactionState.status = "committed";
+	else return;
+	transactionState.release?.();
+}
 // node_modules/kysely/dist/esm/raw-builder/raw-builder.js
 var RawBuilderImpl = class RawBuilderImpl {
 	#props;
@@ -13059,7 +13274,8 @@ var OperationNodeVisitor = class {
 };
 // node_modules/kysely/dist/esm/query-compiler/default-query-compiler.js
 var LIT_WRAP_REGEX = /'/g;
-var JSON_PATH_MEMBER_WRAP_REGEX = /['"]/g;
+var JSON_PATH_MEMBER_WRAP_REGEX = /[\\'"]/g;
+var EXPLAIN_OPTIONS_FORBIDDEN_REGEX = /[#;)]|--|\/\*/;
 var DefaultQueryCompiler = class extends OperationNodeVisitor {
 	#sql = "";
 	#parameters = [];
@@ -13278,6 +13494,7 @@ var DefaultQueryCompiler = class extends OperationNodeVisitor {
 			this.visitNode(node.using);
 		}
 		if (node.joins) {
+			if (!node.using) throw new Error("Joins in a delete query are only supported after a `using` clause. In MySQL, also name the target table in `using`, e.g. `deleteFrom('pet').using('pet').leftJoin('person', ...)`.");
 			this.append(" ");
 			this.compileList(node.joins, " ");
 		}
@@ -13918,7 +14135,10 @@ var DefaultQueryCompiler = class extends OperationNodeVisitor {
 			this.append(" ");
 			this.append(this.getLeftExplainOptionsWrapper());
 			if (node.options) {
+				const optionsStart = this.getSql().length;
 				this.visitNode(node.options);
+				const options = this.getSql().slice(optionsStart);
+				if (EXPLAIN_OPTIONS_FORBIDDEN_REGEX.test(options)) throw new Error(`invalid explain options ${options}`);
 				if (node.format) this.append(this.getExplainOptionsDelimiter());
 			}
 			if (node.format) {
@@ -14176,7 +14396,7 @@ var DefaultQueryCompiler = class extends OperationNodeVisitor {
 		return value.replace(LIT_WRAP_REGEX, "''");
 	}
 	sanitizeJSONPathMemberValue(value) {
-		return value.replace(JSON_PATH_MEMBER_WRAP_REGEX, (char) => char === "'" ? "''" : "\\\"");
+		return value.replace(JSON_PATH_MEMBER_WRAP_REGEX, (char) => char === "\\" ? "\\\\" : char === "'" ? "''" : "\\\"");
 	}
 	addParameter(parameter) {
 		this.#parameters.push(parameter);
@@ -14321,24 +14541,34 @@ var SqliteConnection = class {
 	constructor(db) {
 		this.#db = db;
 	}
-	executeQuery(compiledQuery) {
+	async executeQuery(compiledQuery) {
 		const { sql, parameters } = compiledQuery;
-		const stmt = this.#db.prepare(sql);
-		if (stmt.reader) return Promise.resolve({ rows: stmt.all(parameters) });
-		const { changes, lastInsertRowid } = stmt.run(parameters);
-		return Promise.resolve({
-			numAffectedRows: changes !== void 0 && changes !== null ? BigInt(changes) : void 0,
-			insertId: lastInsertRowid !== void 0 && lastInsertRowid !== null ? BigInt(lastInsertRowid) : void 0,
-			rows: []
-		});
+		const statement = this.#db.prepare(sql);
+		const inTransactionBefore = this.#db.inTransaction;
+		try {
+			if (statement.reader) return { rows: statement.all(parameters) };
+			const { changes, lastInsertRowid } = statement.run(parameters);
+			return {
+				insertId: lastInsertRowid != null ? BigInt(lastInsertRowid) : void 0,
+				numAffectedRows: changes != null ? BigInt(changes) : void 0,
+				rows: []
+			};
+		} catch (error) {
+			if (inTransactionBefore && this.#db.inTransaction === false) markAsAbortedTransactionErrorOrThrow(error);
+			throw error;
+		}
 	}
 	async *streamQuery(compiledQuery, _chunkSize) {
 		const { sql, parameters, query } = compiledQuery;
 		const stmt = this.#db.prepare(sql);
-		if (SelectQueryNode.is(query)) {
-			const iter = stmt.iterate(parameters);
-			for (const row of iter) yield { rows: [row] };
-		} else throw new Error("Sqlite driver only supports streaming of select queries");
+		if (!SelectQueryNode.is(query)) throw new Error("Sqlite driver only supports streaming of select queries");
+		const inTransactionBefore = this.#db.inTransaction;
+		try {
+			for (const row of stmt.iterate(parameters)) yield { rows: [row] };
+		} catch (error) {
+			if (inTransactionBefore && this.#db.inTransaction === false) markAsAbortedTransactionErrorOrThrow(error);
+			throw error;
+		}
 	}
 };
 var ConnectionMutex$2 = class {
@@ -14359,7 +14589,6 @@ var ConnectionMutex$2 = class {
 };
 // node_modules/kysely/dist/esm/dialect/sqlite/sqlite-query-compiler.js
 var ID_WRAP_REGEX$2 = /"/g;
-var JSON_PATH_MEMBER_ESCAPE_REGEX$1 = /[\\'"]/g;
 var SqliteQueryCompiler = class extends DefaultQueryCompiler {
 	visitOrAction(node) {
 		this.append("or ");
@@ -14385,9 +14614,6 @@ var SqliteQueryCompiler = class extends DefaultQueryCompiler {
 	}
 	sanitizeIdentifier(identifier) {
 		return identifier.replace(ID_WRAP_REGEX$2, "\"\"");
-	}
-	sanitizeJSONPathMemberValue(value) {
-		return value.replace(JSON_PATH_MEMBER_ESCAPE_REGEX$1, (char) => char === "\\" ? "\\\\" : char === "'" ? "''" : "\\\"");
 	}
 	visitDefaultInsertValue(_) {
 		this.append("null");
@@ -15117,15 +15343,28 @@ var MssqlDriver = class {
 		this.#config = freeze({ ...config });
 		const { tarn, tedious, validateConnections } = this.#config;
 		const { validateConnections: deprecatedValidateConnections, ...poolOptions } = tarn.options;
+		const { ISOLATION_LEVEL } = tedious;
+		const byName = freeze({
+			"read committed": ISOLATION_LEVEL.READ_COMMITTED,
+			"read uncommitted": ISOLATION_LEVEL.READ_UNCOMMITTED,
+			"repeatable read": ISOLATION_LEVEL.REPEATABLE_READ,
+			serializable: ISOLATION_LEVEL.SERIALIZABLE,
+			snapshot: ISOLATION_LEVEL.SNAPSHOT
+		});
+		const isolationLevels = freeze({
+			byName,
+			byLevel: freeze(Object.fromEntries(Object.entries(byName).map(([name, level]) => [level, name])))
+		});
+		const validationQueries = validateConnections !== false && deprecatedValidateConnections !== false;
 		this.#pool = new tarn.Pool({
 			...poolOptions,
 			create: async () => {
-				return await new MssqlConnection(await tedious.connectionFactory(), tedious).connect();
+				return await new MssqlConnection(await tedious.connectionFactory(), tedious, isolationLevels).connect();
 			},
 			destroy: async (connection) => {
 				await connection[PRIVATE_DESTROY_METHOD]();
 			},
-			validate: validateConnections === false || deprecatedValidateConnections === false ? void 0 : (connection) => connection[PRIVATE_VALIDATE_METHOD]()
+			validate: (connection) => connection[PRIVATE_VALIDATE_METHOD](validationQueries)
 		});
 	}
 	async init() {}
@@ -15158,24 +15397,31 @@ var MssqlDriver = class {
 var MssqlConnection = class {
 	#connection;
 	#hasSocketError;
+	#isolationLevelToRestore;
+	#isolationLevels;
 	#tedious;
-	constructor(connection, tedious) {
+	constructor(connection, tedious, isolationLevels) {
 		this.#connection = connection;
+		this.#isolationLevels = isolationLevels;
 		this.#hasSocketError = false;
 		this.#tedious = tedious;
 	}
 	async beginTransaction(settings) {
 		const { isolationLevel } = settings;
+		const tediousIsolationLevel = isolationLevel ? this.#getTediousIsolationLevel(isolationLevel) : this.#connection.config?.options?.isolationLevel ?? this.#tedious.ISOLATION_LEVEL.READ_COMMITTED;
+		const sessionIsolationLevel = await this.#getSessionIsolationLevel();
 		await new Promise((resolve, reject) => this.#connection.beginTransaction((error) => {
 			if (error) reject(error);
 			else resolve(void 0);
-		}, isolationLevel ? randomString(8) : void 0, isolationLevel ? this.#getTediousIsolationLevel(isolationLevel) : void 0));
+		}, isolationLevel ? randomString(8) : void 0, isolationLevel ? tediousIsolationLevel : void 0));
+		this.#isolationLevelToRestore = tediousIsolationLevel !== this.#tedious.ISOLATION_LEVEL.NO_CHANGE && tediousIsolationLevel !== this.#isolationLevels.byName[sessionIsolationLevel] ? sessionIsolationLevel : void 0;
 	}
 	async commitTransaction() {
 		await new Promise((resolve, reject) => this.#connection.commitTransaction((error) => {
 			if (error) reject(error);
 			else resolve(void 0);
 		}));
+		await this.#restoreIsolationLevel();
 	}
 	async connect() {
 		const { promise: waitForConnected, reject, resolve } = new Deferred();
@@ -15198,14 +15444,7 @@ var MssqlConnection = class {
 	}
 	async executeQuery(compiledQuery) {
 		try {
-			const deferred = new Deferred();
-			const request = new MssqlRequest({
-				compiledQuery,
-				tedious: this.#tedious,
-				onDone: deferred
-			});
-			this.#connection.execSql(request.request);
-			const { rowCount, rows } = await deferred.promise;
+			const { rowCount, rows } = await this.#execute(compiledQuery);
 			return {
 				numAffectedRows: rowCount !== void 0 ? BigInt(rowCount) : void 0,
 				rows
@@ -15215,10 +15454,14 @@ var MssqlConnection = class {
 		}
 	}
 	async rollbackTransaction(savepointName) {
-		await new Promise((resolve, reject) => this.#connection.rollbackTransaction((error) => {
-			if (error) reject(error);
-			else resolve(void 0);
-		}, savepointName));
+		try {
+			await new Promise((resolve, reject) => this.#connection.rollbackTransaction((error) => {
+				if (error) reject(error);
+				else resolve(void 0);
+			}, savepointName));
+		} finally {
+			if (!savepointName) await this.#restoreIsolationLevel();
+		}
 	}
 	async savepoint(savepointName) {
 		await new Promise((resolve, reject) => this.#connection.saveTransaction((error) => {
@@ -15245,15 +15488,24 @@ var MssqlConnection = class {
 			await this.#cancelRequest(request);
 		}
 	}
+	async #execute(compiledQuery, execMethod = "execSql") {
+		const deferred = new Deferred();
+		const request = new MssqlRequest({
+			compiledQuery,
+			onDone: deferred,
+			tedious: this.#tedious
+		});
+		this.#connection[execMethod](request.request);
+		return await deferred.promise;
+	}
+	async #getSessionIsolationLevel() {
+		const { rows: [{ level }] } = await this.#execute(CompiledQuery.raw("select transaction_isolation_level as level from sys.dm_exec_sessions where session_id = @@spid"));
+		const isolationLevel = this.#isolationLevels.byLevel[level];
+		if (!isolationLevel) throw new Error(`Unknown isolation level: ${level}`);
+		return isolationLevel;
+	}
 	#getTediousIsolationLevel(isolationLevel) {
-		const { ISOLATION_LEVEL } = this.#tedious;
-		const tediousIsolationLevel = {
-			"read committed": ISOLATION_LEVEL.READ_COMMITTED,
-			"read uncommitted": ISOLATION_LEVEL.READ_UNCOMMITTED,
-			"repeatable read": ISOLATION_LEVEL.REPEATABLE_READ,
-			serializable: ISOLATION_LEVEL.SERIALIZABLE,
-			snapshot: ISOLATION_LEVEL.SNAPSHOT
-		}[isolationLevel];
+		const tediousIsolationLevel = this.#isolationLevels.byName[isolationLevel];
 		if (tediousIsolationLevel === void 0) throw new Error(`Unknown isolation level: ${isolationLevel}`);
 		return tediousIsolationLevel;
 	}
@@ -15265,6 +15517,16 @@ var MssqlConnection = class {
 				resolve();
 			}
 		});
+	}
+	async #restoreIsolationLevel() {
+		const isolationLevel = this.#isolationLevelToRestore;
+		if (!isolationLevel) return;
+		this.#isolationLevelToRestore = void 0;
+		try {
+			await this.#execute(CompiledQuery.raw(`set transaction isolation level ${isolationLevel}`), "execSqlBatch");
+		} catch {
+			await this[PRIVATE_DESTROY_METHOD]();
+		}
 	}
 	[PRIVATE_DESTROY_METHOD]() {
 		if ("closed" in this.#connection && this.#connection.closed) return Promise.resolve();
@@ -15281,17 +15543,11 @@ var MssqlConnection = class {
 			});
 		});
 	}
-	async [PRIVATE_VALIDATE_METHOD]() {
+	async [PRIVATE_VALIDATE_METHOD](query) {
 		if (this.#hasSocketError || this.#isConnectionClosed()) return false;
+		if (!query) return true;
 		try {
-			const deferred = new Deferred();
-			const request = new MssqlRequest({
-				compiledQuery: CompiledQuery.raw("select 1"),
-				onDone: deferred,
-				tedious: this.#tedious
-			});
-			this.#connection.execSql(request.request);
-			await deferred.promise;
+			await this.#execute(CompiledQuery.raw("select 1"));
 			return true;
 		} catch {
 			return false;

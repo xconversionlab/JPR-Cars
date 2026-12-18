@@ -7,396 +7,6 @@ function __require() {
 	__require = () => require;
 	return require;
 }
-// node_modules/react/cjs/react.production.js
-/**
-* @license React
-* react.production.js
-*
-* Copyright (c) Meta Platforms, Inc. and affiliates.
-*
-* This source code is licensed under the MIT license found in the
-* LICENSE file in the root directory of this source tree.
-*/
-var require_react_production = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
-	var REACT_PORTAL_TYPE = Symbol.for("react.portal");
-	var REACT_FRAGMENT_TYPE = Symbol.for("react.fragment");
-	var REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode");
-	var REACT_PROFILER_TYPE = Symbol.for("react.profiler");
-	var REACT_CONSUMER_TYPE = Symbol.for("react.consumer");
-	var REACT_CONTEXT_TYPE = Symbol.for("react.context");
-	var REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
-	var REACT_SUSPENSE_TYPE = Symbol.for("react.suspense");
-	var REACT_MEMO_TYPE = Symbol.for("react.memo");
-	var REACT_LAZY_TYPE = Symbol.for("react.lazy");
-	var REACT_ACTIVITY_TYPE = Symbol.for("react.activity");
-	var REACT_VIEW_TRANSITION_TYPE = Symbol.for("react.view_transition");
-	var MAYBE_ITERATOR_SYMBOL = Symbol.iterator;
-	function getIteratorFn(maybeIterable) {
-		if (null === maybeIterable || "object" !== typeof maybeIterable) return null;
-		maybeIterable = MAYBE_ITERATOR_SYMBOL && maybeIterable[MAYBE_ITERATOR_SYMBOL] || maybeIterable["@@iterator"];
-		return "function" === typeof maybeIterable ? maybeIterable : null;
-	}
-	var ReactNoopUpdateQueue = {
-		isMounted: function() {
-			return !1;
-		},
-		enqueueForceUpdate: function() {},
-		enqueueReplaceState: function() {},
-		enqueueSetState: function() {}
-	};
-	var assign = Object.assign;
-	var emptyObject = {};
-	function Component(props, context, updater) {
-		this.props = props;
-		this.context = context;
-		this.refs = emptyObject;
-		this.updater = updater || ReactNoopUpdateQueue;
-	}
-	Component.prototype.isReactComponent = {};
-	Component.prototype.setState = function(partialState, callback) {
-		if ("object" !== typeof partialState && "function" !== typeof partialState && null != partialState) throw Error("takes an object of state variables to update or a function which returns an object of state variables.");
-		this.updater.enqueueSetState(this, partialState, callback, "setState");
-	};
-	Component.prototype.forceUpdate = function(callback) {
-		this.updater.enqueueForceUpdate(this, callback, "forceUpdate");
-	};
-	function ComponentDummy() {}
-	ComponentDummy.prototype = Component.prototype;
-	function PureComponent(props, context, updater) {
-		this.props = props;
-		this.context = context;
-		this.refs = emptyObject;
-		this.updater = updater || ReactNoopUpdateQueue;
-	}
-	var pureComponentPrototype = PureComponent.prototype = new ComponentDummy();
-	pureComponentPrototype.constructor = PureComponent;
-	assign(pureComponentPrototype, Component.prototype);
-	pureComponentPrototype.isPureReactComponent = !0;
-	var isArrayImpl = Array.isArray;
-	function noop() {}
-	var ReactSharedInternals = {
-		H: null,
-		A: null,
-		T: null,
-		S: null
-	};
-	var hasOwnProperty = Object.prototype.hasOwnProperty;
-	function ReactElement(type, key, props) {
-		var refProp = props.ref;
-		return {
-			$$typeof: REACT_ELEMENT_TYPE,
-			type,
-			key,
-			ref: void 0 !== refProp ? refProp : null,
-			props
-		};
-	}
-	function cloneAndReplaceKey(oldElement, newKey) {
-		return ReactElement(oldElement.type, newKey, oldElement.props);
-	}
-	function isValidElement(object) {
-		return "object" === typeof object && null !== object && object.$$typeof === REACT_ELEMENT_TYPE;
-	}
-	function escape(key) {
-		var escaperLookup = {
-			"=": "=0",
-			":": "=2"
-		};
-		return "$" + key.replace(/[=:]/g, function(match) {
-			return escaperLookup[match];
-		});
-	}
-	var userProvidedKeyEscapeRegex = /\/+/g;
-	function getElementKey(element, index) {
-		return "object" === typeof element && null !== element && null != element.key ? escape("" + element.key) : index.toString(36);
-	}
-	function resolveThenable(thenable) {
-		switch (thenable.status) {
-			case "fulfilled": return thenable.value;
-			case "rejected": throw thenable.reason;
-			default: switch ("string" === typeof thenable.status ? thenable.then(noop, noop) : (thenable.status = "pending", thenable.then(function(fulfilledValue) {
-				"pending" === thenable.status && (thenable.status = "fulfilled", thenable.value = fulfilledValue);
-			}, function(error) {
-				"pending" === thenable.status && (thenable.status = "rejected", thenable.reason = error);
-			})), thenable.status) {
-				case "fulfilled": return thenable.value;
-				case "rejected": throw thenable.reason;
-			}
-		}
-		throw thenable;
-	}
-	function mapIntoArray(children, array, escapedPrefix, nameSoFar, callback) {
-		var type = typeof children;
-		if ("undefined" === type || "boolean" === type) children = null;
-		var invokeCallback = !1;
-		if (null === children) invokeCallback = !0;
-		else switch (type) {
-			case "bigint":
-			case "string":
-			case "number":
-				invokeCallback = !0;
-				break;
-			case "object": switch (children.$$typeof) {
-				case REACT_ELEMENT_TYPE:
-				case REACT_PORTAL_TYPE:
-					invokeCallback = !0;
-					break;
-				case REACT_LAZY_TYPE: return invokeCallback = children._init, mapIntoArray(invokeCallback(children._payload), array, escapedPrefix, nameSoFar, callback);
-			}
-		}
-		if (invokeCallback) return callback = callback(children), invokeCallback = "" === nameSoFar ? "." + getElementKey(children, 0) : nameSoFar, isArrayImpl(callback) ? (escapedPrefix = "", null != invokeCallback && (escapedPrefix = invokeCallback.replace(userProvidedKeyEscapeRegex, "$&/") + "/"), mapIntoArray(callback, array, escapedPrefix, "", function(c) {
-			return c;
-		})) : null != callback && (isValidElement(callback) && (callback = cloneAndReplaceKey(callback, escapedPrefix + (null == callback.key || children && children.key === callback.key ? "" : ("" + callback.key).replace(userProvidedKeyEscapeRegex, "$&/") + "/") + invokeCallback)), array.push(callback)), 1;
-		invokeCallback = 0;
-		var nextNamePrefix = "" === nameSoFar ? "." : nameSoFar + ":";
-		if (isArrayImpl(children)) for (var i = 0; i < children.length; i++) nameSoFar = children[i], type = nextNamePrefix + getElementKey(nameSoFar, i), invokeCallback += mapIntoArray(nameSoFar, array, escapedPrefix, type, callback);
-		else if (i = getIteratorFn(children), "function" === typeof i) for (children = i.call(children), i = 0; !(nameSoFar = children.next()).done;) nameSoFar = nameSoFar.value, type = nextNamePrefix + getElementKey(nameSoFar, i++), invokeCallback += mapIntoArray(nameSoFar, array, escapedPrefix, type, callback);
-		else if ("object" === type) {
-			if ("function" === typeof children.then) return mapIntoArray(resolveThenable(children), array, escapedPrefix, nameSoFar, callback);
-			array = String(children);
-			throw Error("Objects are not valid as a React child (found: " + ("[object Object]" === array ? "object with keys {" + Object.keys(children).join(", ") + "}" : array) + "). If you meant to render a collection of children, use an array instead.");
-		}
-		return invokeCallback;
-	}
-	function mapChildren(children, func, context) {
-		if (null == children) return children;
-		var result = [], count = 0;
-		mapIntoArray(children, result, "", "", function(child) {
-			return func.call(context, child, count++);
-		});
-		return result;
-	}
-	function lazyInitializer(payload) {
-		if (-1 === payload._status) {
-			var thenable = (0, payload._result)();
-			thenable.then(function(moduleObject) {
-				if (0 === payload._status || -1 === payload._status) payload._status = 1, payload._result = moduleObject, void 0 === thenable.status && (thenable.status = "fulfilled", thenable.value = moduleObject);
-			}, function(error) {
-				if (0 === payload._status || -1 === payload._status) payload._status = 2, payload._result = error, void 0 === thenable.status && (thenable.status = "rejected", thenable.reason = error);
-			});
-			-1 === payload._status && (payload._status = 0, payload._result = thenable);
-		}
-		if (1 === payload._status) return payload._result.default;
-		throw payload._result;
-	}
-	var reportGlobalError = "function" === typeof reportError ? reportError : function(error) {
-		if ("object" === typeof window && "function" === typeof window.ErrorEvent) {
-			var event = new window.ErrorEvent("error", {
-				bubbles: !0,
-				cancelable: !0,
-				message: "object" === typeof error && null !== error && "string" === typeof error.message ? String(error.message) : String(error),
-				error
-			});
-			if (!window.dispatchEvent(event)) return;
-		} else if ("object" === typeof process && "function" === typeof process.emit) {
-			process.emit("uncaughtException", error);
-			return;
-		}
-		console.error(error);
-	};
-	function startTransition(scope) {
-		var prevTransition = ReactSharedInternals.T, currentTransition = {};
-		currentTransition.types = null !== prevTransition ? prevTransition.types : null;
-		ReactSharedInternals.T = currentTransition;
-		try {
-			var returnValue = scope(), onStartTransitionFinish = ReactSharedInternals.S;
-			null !== onStartTransitionFinish && onStartTransitionFinish(currentTransition, returnValue);
-			"object" === typeof returnValue && null !== returnValue && "function" === typeof returnValue.then && returnValue.then(noop, reportGlobalError);
-		} catch (error) {
-			reportGlobalError(error);
-		} finally {
-			null !== prevTransition && null !== currentTransition.types && (prevTransition.types = currentTransition.types), ReactSharedInternals.T = prevTransition;
-		}
-	}
-	function addTransitionType(type) {
-		var transition = ReactSharedInternals.T;
-		if (null !== transition) {
-			var transitionTypes = transition.types;
-			null === transitionTypes ? transition.types = [type] : -1 === transitionTypes.indexOf(type) && transitionTypes.push(type);
-		} else startTransition(addTransitionType.bind(null, type));
-	}
-	var Children = {
-		map: mapChildren,
-		forEach: function(children, forEachFunc, forEachContext) {
-			mapChildren(children, function() {
-				forEachFunc.apply(this, arguments);
-			}, forEachContext);
-		},
-		count: function(children) {
-			var n = 0;
-			mapChildren(children, function() {
-				n++;
-			});
-			return n;
-		},
-		toArray: function(children) {
-			return mapChildren(children, function(child) {
-				return child;
-			}) || [];
-		},
-		only: function(children) {
-			if (!isValidElement(children)) throw Error("React.Children.only expected to receive a single React element child.");
-			return children;
-		}
-	};
-	exports.Activity = REACT_ACTIVITY_TYPE;
-	exports.Children = Children;
-	exports.Component = Component;
-	exports.Fragment = REACT_FRAGMENT_TYPE;
-	exports.Profiler = REACT_PROFILER_TYPE;
-	exports.PureComponent = PureComponent;
-	exports.StrictMode = REACT_STRICT_MODE_TYPE;
-	exports.Suspense = REACT_SUSPENSE_TYPE;
-	exports.ViewTransition = REACT_VIEW_TRANSITION_TYPE;
-	exports.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE = ReactSharedInternals;
-	exports.__COMPILER_RUNTIME = {
-		__proto__: null,
-		c: function(size) {
-			return ReactSharedInternals.H.useMemoCache(size);
-		}
-	};
-	exports.addTransitionType = addTransitionType;
-	exports.cache = function(fn) {
-		return function() {
-			return fn.apply(null, arguments);
-		};
-	};
-	exports.cacheSignal = function() {
-		return null;
-	};
-	exports.cloneElement = function(element, config, children) {
-		if (null === element || void 0 === element) throw Error("The argument must be a React element, but you passed " + element + ".");
-		var props = assign({}, element.props), key = element.key;
-		if (null != config) for (propName in void 0 !== config.key && (key = "" + config.key), config) !hasOwnProperty.call(config, propName) || "key" === propName || "__self" === propName || "__source" === propName || "ref" === propName && void 0 === config.ref || (props[propName] = config[propName]);
-		var propName = arguments.length - 2;
-		if (1 === propName) props.children = children;
-		else if (1 < propName) {
-			for (var childArray = Array(propName), i = 0; i < propName; i++) childArray[i] = arguments[i + 2];
-			props.children = childArray;
-		}
-		return ReactElement(element.type, key, props);
-	};
-	exports.createContext = function(defaultValue) {
-		defaultValue = {
-			$$typeof: REACT_CONTEXT_TYPE,
-			_currentValue: defaultValue,
-			_currentValue2: defaultValue,
-			_threadCount: 0,
-			Provider: null,
-			Consumer: null
-		};
-		defaultValue.Provider = defaultValue;
-		defaultValue.Consumer = {
-			$$typeof: REACT_CONSUMER_TYPE,
-			_context: defaultValue
-		};
-		return defaultValue;
-	};
-	exports.createElement = function(type, config, children) {
-		var propName, props = {}, key = null;
-		if (null != config) for (propName in void 0 !== config.key && (key = "" + config.key), config) hasOwnProperty.call(config, propName) && "key" !== propName && "__self" !== propName && "__source" !== propName && (props[propName] = config[propName]);
-		var childrenLength = arguments.length - 2;
-		if (1 === childrenLength) props.children = children;
-		else if (1 < childrenLength) {
-			for (var childArray = Array(childrenLength), i = 0; i < childrenLength; i++) childArray[i] = arguments[i + 2];
-			props.children = childArray;
-		}
-		if (type && type.defaultProps) for (propName in childrenLength = type.defaultProps, childrenLength) void 0 === props[propName] && (props[propName] = childrenLength[propName]);
-		return ReactElement(type, key, props);
-	};
-	exports.createRef = function() {
-		return { current: null };
-	};
-	exports.forwardRef = function(render) {
-		return {
-			$$typeof: REACT_FORWARD_REF_TYPE,
-			render
-		};
-	};
-	exports.isValidElement = isValidElement;
-	exports.lazy = function(ctor) {
-		return {
-			$$typeof: REACT_LAZY_TYPE,
-			_payload: {
-				_status: -1,
-				_result: ctor
-			},
-			_init: lazyInitializer
-		};
-	};
-	exports.memo = function(type, compare) {
-		return {
-			$$typeof: REACT_MEMO_TYPE,
-			type,
-			compare: void 0 === compare ? null : compare
-		};
-	};
-	exports.startTransition = startTransition;
-	exports.unstable_useCacheRefresh = function() {
-		return ReactSharedInternals.H.useCacheRefresh();
-	};
-	exports.use = function(usable) {
-		return ReactSharedInternals.H.use(usable);
-	};
-	exports.useActionState = function(action, initialState, permalink) {
-		return ReactSharedInternals.H.useActionState(action, initialState, permalink);
-	};
-	exports.useCallback = function(callback, deps) {
-		return ReactSharedInternals.H.useCallback(callback, deps);
-	};
-	exports.useContext = function(Context) {
-		return ReactSharedInternals.H.useContext(Context);
-	};
-	exports.useDebugValue = function() {};
-	exports.useDeferredValue = function(value, initialValue) {
-		return ReactSharedInternals.H.useDeferredValue(value, initialValue);
-	};
-	exports.useEffect = function(create, deps) {
-		return ReactSharedInternals.H.useEffect(create, deps);
-	};
-	exports.useEffectEvent = function(callback) {
-		return ReactSharedInternals.H.useEffectEvent(callback);
-	};
-	exports.useId = function() {
-		return ReactSharedInternals.H.useId();
-	};
-	exports.useImperativeHandle = function(ref, create, deps) {
-		return ReactSharedInternals.H.useImperativeHandle(ref, create, deps);
-	};
-	exports.useInsertionEffect = function(create, deps) {
-		return ReactSharedInternals.H.useInsertionEffect(create, deps);
-	};
-	exports.useLayoutEffect = function(create, deps) {
-		return ReactSharedInternals.H.useLayoutEffect(create, deps);
-	};
-	exports.useMemo = function(create, deps) {
-		return ReactSharedInternals.H.useMemo(create, deps);
-	};
-	exports.useOptimistic = function(passthrough, reducer) {
-		return ReactSharedInternals.H.useOptimistic(passthrough, reducer);
-	};
-	exports.useReducer = function(reducer, initialArg, init) {
-		return ReactSharedInternals.H.useReducer(reducer, initialArg, init);
-	};
-	exports.useRef = function(initialValue) {
-		return ReactSharedInternals.H.useRef(initialValue);
-	};
-	exports.useState = function(initialState) {
-		return ReactSharedInternals.H.useState(initialState);
-	};
-	exports.useSyncExternalStore = function(subscribe, getSnapshot, getServerSnapshot) {
-		return ReactSharedInternals.H.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-	};
-	exports.useTransition = function() {
-		return ReactSharedInternals.H.useTransition();
-	};
-	exports.version = "19.3.1";
-}));
-// node_modules/react/index.js
-var require_react = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = require_react_production();
-}));
 // node_modules/@tanstack/router-core/dist/esm/not-found.js
 /** Determine if a value is a TanStack Router not-found error. */
 function isNotFound(obj) {
@@ -443,6 +53,1327 @@ function parseRedirect(obj) {
 // node_modules/@tanstack/router-core/dist/esm/root.js
 /** Stable identifier used for the root route in a route tree. */
 var rootRouteId = "__root__";
+// node_modules/@tanstack/router-core/dist/esm/ssr/ssr-match-id.js
+function dehydrateSsrMatchId(id) {
+	return id.replaceAll("/", "#");
+}
+// node_modules/@tanstack/router-core/dist/esm/load-client.js
+function preloadComponent(route, type) {
+	return route.options[type]?.preload?.();
+}
+function loadComponents(route, onPendingReady) {
+	const component = preloadComponent(route, "component");
+	let pending = preloadComponent(route, "pendingComponent");
+	if (onPendingReady) {
+		if (pending) pending = pending.then(onPendingReady);
+		else onPendingReady();
+	}
+	if (component && pending) return Promise.all([component, pending]).then(() => {});
+	return component ?? pending;
+}
+function loadRouteChunk(route, componentType, onPendingReady) {
+	const afterLazy = () => componentType === false ? void 0 : componentType ? preloadComponent(route, componentType) : loadComponents(route, onPendingReady);
+	const current = route._lazy;
+	if (current) return current === true ? afterLazy() : current.then(afterLazy);
+	if (!route.lazyFn) return afterLazy();
+	const promise = route.lazyFn().then((lazyRoute) => {
+		{
+			const { id: _id, ...options } = lazyRoute.options;
+			Object.assign(route.options, options);
+			route._lazy = true;
+		}
+	}, (error) => {
+		route._lazy = void 0;
+		throw error;
+	});
+	route._lazy = promise;
+	return promise.then(afterLazy);
+}
+/** Return the structural lane through the first terminal render boundary. */
+function _getRenderedMatches(matches) {
+	const end = matches.findIndex((match) => match.status !== "success" || match._notFound) + 1;
+	return end && end < matches.length ? matches.slice(0, end) : matches;
+}
+/** Return the lane whose document assets belong to the current presentation. */
+function _getAssetMatches(matches) {
+	let end = matches.length;
+	for (let index = 0; index < end; index++) {
+		const match = matches[index];
+		if (match._assetEnd !== void 0) {
+			end = Math.min(end, Math.max(index + 1, match._assetEnd));
+			continue;
+		}
+		if (match.status !== "success" || match._notFound) {
+			end = index + 1;
+			break;
+		}
+	}
+	return end < matches.length ? matches.slice(0, end) : matches;
+}
+var SUCCESS$1 = 0;
+var ERROR$1 = 1;
+var NOT_FOUND$1 = 2;
+var REDIRECTED$1 = 3;
+var CANCELED_OUTCOME = [4];
+function isControl(result) {
+	return typeof result[0] === "number";
+}
+function waitFor$1(value, signal) {
+	if (signal.aborted) return Promise.race([Promise.reject(signal), value]);
+	return new Promise((resolve, reject) => {
+		const abort = () => reject(signal);
+		signal.addEventListener("abort", abort, { once: true });
+		Promise.resolve(value).then(resolve, reject).then(() => signal.removeEventListener("abort", abort));
+	});
+}
+function getRoute$1(router, match) {
+	return router.routesById[match.routeId];
+}
+function normalize$1(value, rejected, routeId) {
+	if (isRedirect(value)) return [REDIRECTED$1, value];
+	if (isNotFound(value)) {
+		value.routeId ||= routeId;
+		return [NOT_FOUND$1, value];
+	}
+	if (!rejected) return [SUCCESS$1, value];
+	if (typeof value?.then === "function") value = new Error("A Promise was thrown", { cause: value });
+	return [ERROR$1, value];
+}
+function normalizeError$1(route, cause) {
+	let outcome = normalize$1(cause, true, route.id);
+	if (outcome[0] !== ERROR$1) return outcome;
+	try {
+		route.options.onError?.(outcome[1]);
+	} catch (onErrorCause) {
+		outcome = normalize$1(onErrorCause, true, route.id);
+	}
+	return outcome;
+}
+function normalizeLaneError(router, lane, route, cause, options) {
+	if (options[0].signal.aborted) return CANCELED_OUTCOME;
+	return materializeRedirect$1(router, lane, route, normalizeError$1(route, cause), options);
+}
+async function contextualize$1(router, lane, options, end, planSuccessfulLane, retainedEnd) {
+	const [location, matches] = lane;
+	const signal = options[0].signal;
+	const preload = !!options[3];
+	for (let index = options[6] ?? 0; index < end; index++) {
+		const match = matches[index];
+		const route = getRoute$1(router, match);
+		match.abortController = options[0];
+		const parentContext = matches[index - 1]?.context ?? router.options.context ?? {};
+		const common = {
+			params: match.params,
+			location,
+			navigate: (opts) => router.navigate({
+				...opts,
+				_fromLocation: location
+			}),
+			buildLocation: router.buildLocation,
+			cause: preload ? "preload" : match.cause,
+			abortController: options[0],
+			preload,
+			matches,
+			routeId: route.id
+		};
+		try {
+			const routeContext = match._ctx ||= route.options.context ? route.options.context({
+				...common,
+				deps: match.loaderDeps,
+				context: parentContext
+			}) || {} : void 0;
+			match.context = {
+				...parentContext,
+				...routeContext
+			};
+		} catch (cause) {
+			releaseFlight(router, match);
+			return [index, normalizeLaneError(router, lane, route, cause, options)];
+		}
+		if (signal.aborted) return [index, CANCELED_OUTCOME];
+		const validationError = match.paramsError ?? match.searchError;
+		if (validationError !== void 0) {
+			releaseFlight(router, match);
+			return [index, normalizeLaneError(router, lane, route, validationError, options)];
+		}
+		const beforeLoad = route.options.beforeLoad;
+		if (!beforeLoad) continue;
+		const previousStatus = match.status;
+		if (index >= retainedEnd) {
+			match.status = "pending";
+			options[7]?.();
+		}
+		try {
+			setFetching(router, match, "beforeLoad", options[0]);
+			const value = beforeLoad({
+				...common,
+				search: match.search,
+				context: match.context,
+				...router.options.additionalContext
+			});
+			const result = await (typeof value?.then === "function" ? waitFor$1(value, signal) : value);
+			if (signal.aborted) return [index, CANCELED_OUTCOME];
+			const outcome = materializeRedirect$1(router, lane, route, normalize$1(result, false, route.id), options);
+			if (outcome[0] !== SUCCESS$1) {
+				releaseFlight(router, match);
+				return [index, outcome];
+			}
+			match.context = {
+				...match.context,
+				...result
+			};
+		} catch (cause) {
+			releaseFlight(router, match);
+			return [index, normalizeLaneError(router, lane, route, cause, options)];
+		} finally {
+			match.status = previousStatus;
+			setFetching(router, match, false, options[0]);
+		}
+	}
+	planSuccessfulLane();
+}
+function releaseOwnedFlight(router, match, flight) {
+	if (!flight || --flight[2]) return;
+	if (router._flights?.get(match.id) === flight) {
+		const current = router._tx;
+		if (current && !current[0].signal.aborted && !current[3].includes(match) && current[3].some((candidate) => candidate.id === match.id) && current[3].some((candidate) => candidate.isFetching === "beforeLoad")) return;
+		router._flights.delete(match.id);
+	}
+	return flight[1];
+}
+function releaseFlight(router, match) {
+	const flight = match._flight;
+	match._flight = void 0;
+	releaseOwnedFlight(router, match, flight)?.abort();
+}
+/**
+* Not passing in a `next` ownership recipient
+* is equivalent to discarding the match resources
+*/
+function transferMatchResources(router, previous, next, deferSameIdFlight) {
+	const abort = [];
+	for (const match of previous) if (!next?.includes(match)) {
+		const flight = match._flight;
+		match._flight = void 0;
+		if (deferSameIdFlight && flight?.[2] === 1 && router._flights?.get(match.id) === flight && next?.some((candidate) => candidate.id === match.id)) flight[2] = 0;
+		else {
+			const controller = releaseOwnedFlight(router, match, flight);
+			if (controller) abort.push(controller);
+		}
+	}
+	for (const controller of abort) controller.abort();
+}
+function acquireMatchResources(matches) {
+	for (const match of matches) {
+		const flight = match._flight;
+		if (flight) flight[2]++;
+	}
+}
+function setFetching(router, match, value, owner) {
+	match.isFetching = value;
+	if (owner && router._tx?.[0] !== owner) return;
+	const store = router.stores.byRoute.get(match.routeId);
+	const presented = store?.get();
+	if (presented?.id === match.id) store.set({
+		...presented,
+		isFetching: value
+	});
+}
+function getLoaderContext$1(router, lane, match, route, controller, parentMatchPromise, preload) {
+	const location = lane[0];
+	return {
+		params: match.params,
+		location,
+		navigate: (opts) => router.navigate({
+			...opts,
+			_fromLocation: location
+		}),
+		cause: preload ? "preload" : match.cause,
+		abortController: controller,
+		preload,
+		deps: match.loaderDeps,
+		parentMatchPromise,
+		context: match.context,
+		route,
+		...router.options.additionalContext
+	};
+}
+async function loadResource(router, lane, match, route, loader, parentMatchPromise, options) {
+	const owner = options[0];
+	const signal = owner.signal;
+	if (signal.aborted) return CANCELED_OUTCOME;
+	if (!loader) return [SUCCESS$1, void 0];
+	let flight = match._flight;
+	setFetching(router, match, "loader", owner);
+	try {
+		if (!flight) {
+			const controller = new AbortController();
+			flight = [
+				Promise.resolve().then(() => loader(getLoaderContext$1(router, lane, match, route, controller, parentMatchPromise, !!options[3]))).then((value) => normalize$1(value, false, route.id), (cause) => normalize$1(cause, true, route.id)).then((result) => {
+					if (result[0] !== SUCCESS$1 && router._flights?.get(match.id) === flight) {
+						router._flights.delete(match.id);
+						if (!flight[2]) controller.abort();
+					}
+					return result[0] === ERROR$1 && flight[2] ? normalizeError$1(route, result[1]) : result;
+				}),
+				controller,
+				1
+			];
+			(router._flights ??= /* @__PURE__ */ new Map()).set(match.id, flight);
+		}
+		match._flight = flight;
+		match.abortController = flight[1];
+		return materializeRedirect$1(router, lane, route, await waitFor$1(flight[0], signal), options);
+	} catch (cause) {
+		if (cause !== signal || !signal.aborted) throw cause;
+		releaseFlight(router, match);
+		return CANCELED_OUTCOME;
+	} finally {
+		setFetching(router, match, false, owner);
+	}
+}
+function settleInto(match, result, preload) {
+	if (result[0] === REDIRECTED$1) return;
+	match.status = "success";
+	match.error = void 0;
+	if (result[0] === SUCCESS$1) {
+		match.loaderData = result[1];
+		match.invalid = false;
+		match.updatedAt = Date.now();
+		match.preload = preload;
+	} else match.invalid = true;
+}
+function cacheLoaderMatch(router, match, planned) {
+	const current = router._cache.get(match.id);
+	if (current !== planned || router._committed.some((candidate) => candidate.id === match.id && candidate._flight === match._flight)) return;
+	const cached = {
+		...match,
+		_notFound: void 0,
+		context: {}
+	};
+	if (cached._flight) cached._flight[2]++;
+	router._cache.set(match.id, cached);
+	if (current) releaseFlight(router, current);
+}
+function getParentSnapshot(match, outcome) {
+	if (outcome[0] === ERROR$1 || outcome[0] === NOT_FOUND$1) return {
+		...match,
+		status: outcome[0] === ERROR$1 ? "error" : "notFound",
+		error: outcome[1],
+		_flight: void 0
+	};
+	return match;
+}
+function createLoaderTask$1(router, lane, index, tasks, semanticParent, options, retainedEnd) {
+	const match = lane[1][index];
+	const route = getRoute$1(router, match);
+	const preload = !!options[3];
+	const plannedCacheMatch = router._cache.get(match.id);
+	let configured;
+	let reload = false;
+	let reloadFailure;
+	try {
+		if (match.status === "success") {
+			configured = route.options.shouldReload;
+			if (typeof configured === "function") configured = configured(getLoaderContext$1(router, lane, match, route, options[0], semanticParent, preload));
+			if (options[0].signal.aborted) reloadFailure = CANCELED_OUTCOME;
+		}
+		if (!reloadFailure) {
+			if (match.status !== "success") reload = true;
+			else {
+				const staleAge = preload || match.preload ? route.options.preloadStaleTime ?? router.options.defaultPreloadStaleTime ?? 3e4 : route.options.staleTime ?? router.options.defaultStaleTime ?? 0;
+				reload = !!(match.invalid || configured || configured === void 0 && Date.now() - match.updatedAt >= staleAge && (options[5] || match.cause === "enter" || options[2].some((candidate) => candidate.routeId === match.routeId && candidate.id !== match.id)));
+			}
+		}
+	} catch (cause) {
+		match.invalid = true;
+		releaseFlight(router, match);
+		reloadFailure = normalizeLaneError(router, lane, route, cause, options);
+	}
+	const routeLoader = route.options.loader;
+	const isLoaderFn = typeof routeLoader === "function";
+	const loader = isLoaderFn ? routeLoader : routeLoader?.handler;
+	const preloadable = !preload || route.options.preload !== false;
+	let donor = preloadable && routeLoader && true ? router._flights?.get(match.id) : void 0;
+	if (donor === match._flight || reloadFailure) donor = void 0;
+	else if (donor && !reload && !preload && configured === void 0) reload = true;
+	else if (!reload) donor = void 0;
+	const background = !!(routeLoader && reload && match.status === "success" && !preload && !options[4] && ((isLoaderFn ? void 0 : routeLoader.staleReloadMode) ?? router.options.defaultStaleReloadMode) !== "blocking");
+	const loaded = reload && preloadable;
+	const blocking = loaded && !background && (match.status !== "success" || !!routeLoader);
+	const onReady = index >= retainedEnd ? options[7] : void 0;
+	const onLazyReady = route.lazyFn && route._lazy !== true ? onReady : void 0;
+	if (loaded && !routeLoader) {
+		match.invalid = false;
+		match.updatedAt = Date.now();
+	}
+	if (donor) donor[2]++;
+	if (blocking) {
+		const acceptedFlight = match._flight;
+		match._flight = donor;
+		releaseOwnedFlight(router, match, acceptedFlight)?.abort();
+		if (index >= retainedEnd) match.status = "pending";
+		onReady?.();
+	}
+	if (!loaded) match.isFetching = false;
+	const outcome = !reloadFailure && blocking ? loadResource(router, lane, match, route, loader, semanticParent, options).then((result) => {
+		settleInto(match, result, preload);
+		if (result[0] === SUCCESS$1) {
+			if (routeLoader && !options[0].signal.aborted) cacheLoaderMatch(router, match, plannedCacheMatch);
+			if (index >= retainedEnd) match.status = "pending";
+		}
+		return result;
+	}) : Promise.resolve(reloadFailure ?? [SUCCESS$1, match.loaderData]);
+	const chunkFailure = (async () => {
+		try {
+			const chunk = loadRouteChunk(route, void 0, onLazyReady);
+			if (chunk) await waitFor$1(chunk, options[0].signal);
+		} catch (cause) {
+			if (!lane[1].some((candidate, candidateIndex) => candidateIndex <= index && (candidate.status === "error" || candidate.status === "notFound" || candidate._notFound))) return [index, normalizeLaneError(router, lane, route, cause, options)];
+		}
+		const result = await outcome;
+		if (blocking && result[0] === SUCCESS$1 && match.status === "pending" && !options[0].signal.aborted) {
+			match.status = "success";
+			onReady?.();
+		}
+	})();
+	tasks.push([
+		index,
+		outcome,
+		chunkFailure
+	]);
+	if (!background) return outcome.then((result) => getParentSnapshot(match, result));
+	const candidate = {
+		...match,
+		status: "pending",
+		preload: false,
+		_flight: donor
+	};
+	match.invalid = false;
+	match.isFetching = "loader";
+	const backgroundOutcome = loadResource(router, lane, candidate, route, loader, semanticParent, options).then((result) => {
+		match.isFetching = false;
+		settleInto(candidate, result, false);
+		return result;
+	});
+	(lane[2] ??= []).push([
+		index,
+		backgroundOutcome,
+		chunkFailure,
+		candidate
+	]);
+	return backgroundOutcome.then((result) => getParentSnapshot(candidate, result));
+}
+async function getNotFoundBoundary$1(router, matches, indexed, signal, fallback = 0) {
+	const cause = indexed?.[1][1];
+	let index = cause?.routeId ? matches.findIndex((match) => match.routeId === cause.routeId) : indexed?.[0] ?? matches.length - 1;
+	if (index < 0) index = 0;
+	for (let i = index; i >= 0; i--) {
+		const route = getRoute$1(router, matches[i]);
+		try {
+			const loading = loadRouteChunk(route, false);
+			if (loading) await waitFor$1(loading, signal);
+		} catch (cause) {
+			if (cause === signal && signal.aborted) throw cause;
+		}
+		if (route.options.notFoundComponent) return i;
+	}
+	return cause?.routeId ? index : fallback;
+}
+function discardBackground(router, lane) {
+	if (lane[2]) {
+		transferMatchResources(router, lane[2].map((task) => task[3]));
+		lane[2] = void 0;
+	}
+}
+async function settleTasks(tasks, serialFailure, redirectTasks, gate) {
+	let loaderFailure;
+	try {
+		await Promise.all(tasks.map((task) => task[1].then(async (outcome) => {
+			const taskIndex = task[0];
+			if (gate && taskIndex >= await gate) return;
+			if (outcome[0] >= REDIRECTED$1) throw [taskIndex, outcome];
+			if (!loaderFailure && outcome[0] !== SUCCESS$1) {
+				loaderFailure = [taskIndex, outcome];
+				await Promise.all((redirectTasks ?? []).map((nextTask) => {
+					if (nextTask[0] <= taskIndex) return;
+					return nextTask[1].then((nextOutcome) => {
+						if (nextOutcome[0] === REDIRECTED$1) throw [nextTask[0], nextOutcome];
+					});
+				}));
+			}
+		})));
+	} catch (cause) {
+		return cause;
+	}
+	return serialFailure ?? loaderFailure;
+}
+function materializeRedirect$1(router, lane, route, outcome, options, failed) {
+	while (outcome[0] === REDIRECTED$1) {
+		const redirect = outcome[1];
+		const redirectOptions = redirect.options;
+		try {
+			if (redirectOptions.href || redirect.headers.has("Location")) {
+				router.resolveRedirect(redirect);
+				if (redirectOptions.reloadDocument) return outcome;
+			}
+			if (redirectOptions.reloadDocument ? options[3] : options[1] >= 20) return outcome;
+			const location = router.buildLocation({
+				...redirectOptions,
+				_fromLocation: lane[0],
+				_includeValidateSearch: true
+			});
+			const publicLocation = location.maskedLocation ?? location;
+			if (publicLocation.external) {
+				const resolved = redirect.clone();
+				resolved.options = { ...redirectOptions };
+				resolved.headers.set("Location", publicLocation.publicHref);
+				router.resolveRedirect(resolved);
+				return options[3] ? [REDIRECTED$1, resolved] : [
+					REDIRECTED$1,
+					resolved,
+					publicLocation
+				];
+			}
+			return [
+				REDIRECTED$1,
+				redirect,
+				location
+			];
+		} catch (cause) {
+			outcome = failed ? [ERROR$1, cause] : normalizeError$1(route, cause);
+			failed = true;
+		}
+	}
+	return outcome;
+}
+async function reduceLane(router, lane, tasks, controller, settlement, onReady) {
+	const matches = lane[1];
+	let failure = await settlement;
+	let redirectLimitExceeded = false;
+	const plannedBoundary = matches.findIndex((match) => match._notFound);
+	const boundaryOf = (found) => found[1][0] === NOT_FOUND$1 ? getNotFoundBoundary$1(router, matches, found, controller.signal) : found[0];
+	let readinessEnd = plannedBoundary < 0 ? matches.length : plannedBoundary;
+	if ((failure?.[1][0] ?? 0) >= REDIRECTED$1) readinessEnd = 0;
+	else if (failure) {
+		readinessEnd = failure[2] ??= await boundaryOf(failure);
+		for (const task of tasks) {
+			if (task[0] >= readinessEnd) break;
+			const outcome = await task[1];
+			if (outcome[0] !== SUCCESS$1 && outcome[0] < REDIRECTED$1 && !("loaderData" in matches[task[0]])) {
+				failure = [task[0], outcome];
+				readinessEnd = failure[2] = await boundaryOf(failure);
+				break;
+			}
+		}
+	}
+	for (const task of tasks) {
+		if (task[0] >= readinessEnd) break;
+		const chunkFailure = await task[2];
+		if (!chunkFailure) continue;
+		failure = chunkFailure;
+		break;
+	}
+	if ((failure?.[1][0] ?? 0) >= REDIRECTED$1) {
+		const outcome = failure[1];
+		if (outcome[0] !== REDIRECTED$1 || outcome[1].options.reloadDocument || outcome[2]) {
+			discardBackground(router, lane);
+			return outcome;
+		}
+		redirectLimitExceeded = true;
+		failure = [0, [ERROR$1, /* @__PURE__ */ new Error("Too many redirects")]];
+	}
+	const boundary = failure ? failure[2] ?? await boundaryOf(failure) : plannedBoundary;
+	if (boundary >= 0) {
+		const outcome = failure?.[1];
+		const kind = outcome?.[0];
+		const match = matches[boundary];
+		const cause = outcome?.[1];
+		const install = () => {
+			if (outcome) {
+				match._notFound = void 0;
+				if (kind === ERROR$1) match.status = "error";
+				else {
+					cause.routeId = match.routeId;
+					if (match.routeId === router.routeTree.id) {
+						match.status = "success";
+						match._notFound = true;
+					} else match.status = "notFound";
+				}
+				match.error = cause;
+				match.isFetching = false;
+			}
+		};
+		install();
+		if (!outcome) onReady?.();
+		const route = getRoute$1(router, match);
+		try {
+			await waitFor$1(outcome ? Promise.resolve().then(() => loadRouteChunk(route, kind === ERROR$1 ? "errorComponent" : "notFoundComponent")) : Promise.all([loadRouteChunk(route), loadRouteChunk(route, "notFoundComponent")]), controller.signal);
+		} catch (cause) {
+			if (cause === controller.signal && controller.signal.aborted) {
+				discardBackground(router, lane);
+				return CANCELED_OUTCOME;
+			}
+		}
+		if (!outcome) match.status = "success";
+		else if (redirectLimitExceeded) {
+			controller.abort();
+			await Promise.all([
+				...tasks.map((task) => task[1]),
+				...tasks.map((task) => task[2]),
+				...(lane[2] ?? []).map((task) => task[1])
+			]);
+			discardBackground(router, lane);
+			transferMatchResources(router, matches);
+			install();
+		}
+	}
+	return lane;
+}
+async function projectLane$1(router, lane, signal, start = 0, end = lane[1].length) {
+	const matches = lane[1];
+	for (let index = start; index < end; index++) {
+		const match = matches[index];
+		const routeOptions = getRoute$1(router, match).options;
+		if (routeOptions.head || routeOptions.scripts) try {
+			const context = {
+				ssr: router.options.ssr,
+				matches,
+				match,
+				params: match.params,
+				loaderData: match.loaderData
+			};
+			const [head, scripts] = await waitFor$1(Promise.all([routeOptions.head?.(context), routeOptions.scripts?.(context)]), signal);
+			match.meta = head?.meta;
+			match.links = head?.links;
+			match.headScripts = head?.scripts;
+			match.styles = head?.styles;
+			match.scripts = scripts;
+		} catch (cause) {
+			if (cause === signal && signal.aborted) break;
+			console.error(cause);
+		}
+		if (match.status !== "success" || match._notFound) break;
+	}
+	return lane;
+}
+async function executeClientLane(router, location, matches, options) {
+	const matched = [location, matches];
+	const signal = options[0].signal;
+	let reduced;
+	try {
+		const presented = router.stores.matches.get();
+		let plannedBoundary = matches.findIndex((match) => match._notFound);
+		if (router.options.notFoundMode !== "root" && plannedBoundary >= 0) {
+			const boundary = await getNotFoundBoundary$1(router, matches, void 0, signal, plannedBoundary);
+			matches[plannedBoundary]._notFound = void 0;
+			matches[boundary]._notFound = true;
+			plannedBoundary = boundary;
+		}
+		let end = plannedBoundary < 0 ? matches.length : plannedBoundary + 1;
+		let retainedEnd = 0;
+		while (retainedEnd < end && retainedEnd !== plannedBoundary) {
+			const match = matches[retainedEnd];
+			const committed = options[2][retainedEnd];
+			const visible = presented[retainedEnd];
+			if (committed?.id !== match.id || committed.status !== "success" || match.preload || visible?.id !== match.id || visible.status !== "success") break;
+			retainedEnd++;
+			if (committed._notFound || visible._notFound) break;
+		}
+		const tasks = [];
+		const start = options[6] ?? 0;
+		let semanticParent = start ? Promise.resolve(matches[start - 1]) : void 0;
+		const planSuccessfulLane = () => {
+			for (let index = start; index < end; index++) {
+				if (signal.aborted) break;
+				semanticParent = createLoaderTask$1(router, matched, index, tasks, semanticParent, options, retainedEnd);
+			}
+		};
+		const failure = await contextualize$1(router, matched, options, end, planSuccessfulLane, retainedEnd);
+		if (failure) {
+			options[4] = true;
+			end = failure[0];
+			if (failure[1][0] === NOT_FOUND$1) {
+				const boundary = await getNotFoundBoundary$1(router, matches, failure, signal);
+				failure[2] = boundary;
+				end = Math.min(end, boundary + 1);
+			} else if (failure[1][0] >= REDIRECTED$1) end = 0;
+			planSuccessfulLane();
+		}
+		if (!signal.aborted && !options[3]) {
+			const abort = [];
+			for (const [id, flight] of router._flights ?? []) if (!flight[2]) {
+				router._flights.delete(id);
+				abort.push(flight[1]);
+			}
+			for (const controller of abort) controller.abort();
+		}
+		const reduction = reduceLane(router, matched, tasks, options[0], settleTasks(tasks, failure, matched[2]), options[7]);
+		if (matched[2]?.length) matched[3] = settleTasks(matched[2], void 0, void 0, reduction.then((foreground) => isControl(foreground) ? 0 : _getRenderedMatches(matches).length, () => 0));
+		reduced = await reduction;
+	} catch (cause) {
+		discardBackground(router, matched);
+		if (cause === signal && signal.aborted) return CANCELED_OUTCOME;
+		throw cause;
+	}
+	if (isControl(reduced)) return reduced;
+	return projectLane$1(router, reduced, signal, options[6] === matches.length ? options[6] : 0);
+}
+async function preloadClientRoute(router, opts) {
+	let location = router.buildLocation(opts);
+	for (let redirects = 0;; redirects++) {
+		const base = router._committed;
+		const controller = new AbortController();
+		let matches;
+		let active;
+		let result;
+		try {
+			try {
+				matches = router.matchRoutes(location, { _controller: controller });
+				acquireMatchResources(matches);
+				active = (router._preloads ??= /* @__PURE__ */ new Map()).set(controller, matches);
+				result = await executeClientLane(router, location, matches, [
+					controller,
+					redirects,
+					base,
+					true
+				]);
+			} finally {
+				if (active) {
+					active = active.delete(controller);
+					transferMatchResources(router, matches);
+				}
+				controller.abort();
+			}
+			if (!isControl(result)) return result[1];
+			if (!active || result.length < 3 || false) return;
+			location = result[2];
+		} catch (cause) {
+			if (!isNotFound(cause)) console.error(cause);
+			return;
+		}
+	}
+}
+// node_modules/@tanstack/router-core/dist/esm/await-signal.js
+function observeLate(callback, value) {
+	if (!callback) return;
+	try {
+		const result = callback(value);
+		if (result !== void 0) Promise.resolve(result).catch(() => {});
+	} catch {}
+}
+/**
+* Await `value` unless `signal` aborts first. A result that settles after the
+* abort is passed to `onLate` / `onLateError` instead.
+*
+* One abort listener per wait: SSR requests nest at most a few waits on one
+* signal, so pooling them was measurably slower than this.
+*/
+function waitForReason(value, signal, onLate, onLateError) {
+	const promise = Promise.resolve(value);
+	if (signal.aborted) {
+		promise.then((result) => observeLate(onLate, result), (error) => observeLate(onLateError, error));
+		return Promise.reject(signal.reason);
+	}
+	return new Promise((resolve, reject) => {
+		const abort = () => reject(signal.reason);
+		signal.addEventListener("abort", abort, { once: true });
+		promise.then((result) => {
+			signal.removeEventListener("abort", abort);
+			if (signal.aborted) observeLate(onLate, result);
+			else resolve(result);
+		}, (error) => {
+			signal.removeEventListener("abort", abort);
+			if (signal.aborted) observeLate(onLateError, error);
+			else reject(error);
+		});
+	});
+}
+// node_modules/@tanstack/router-core/dist/esm/load-server.js
+var SUCCESS = 0;
+var ERROR = 1;
+var NOT_FOUND = 2;
+var REDIRECTED = 3;
+var SKIPPED = 4;
+var MATCH_SETTLED_ABORT_REASON = Object.freeze({
+	name: "AbortError",
+	message: "TanStack Router aborted this server match because it settled."
+});
+var REDIRECT_ABORT_REASON = Object.freeze({
+	name: "AbortError",
+	message: "TanStack Router aborted this server match because of a redirect."
+});
+function getRoute(router, match) {
+	return router.routesById[match.routeId];
+}
+function normalize(value, rejected) {
+	if (isRedirect(value)) return [REDIRECTED, value];
+	if (isNotFound(value)) return [NOT_FOUND, value];
+	if (rejected && typeof value?.then === "function") value = new Error("A Promise was thrown", { cause: value });
+	return rejected ? [ERROR, value] : [SUCCESS, value];
+}
+function normalizeError(router, lane, route, cause, signal, notify = true) {
+	signal?.throwIfAborted();
+	let outcome = normalize(cause, true);
+	if (outcome[0] !== ERROR) return materializeRedirect(router, lane, route, outcome, signal, notify);
+	try {
+		route.options.onError?.(outcome[1]);
+	} catch (onErrorCause) {
+		outcome = normalize(onErrorCause, true);
+	}
+	signal?.throwIfAborted();
+	return materializeRedirect(router, lane, route, outcome, signal, notify);
+}
+function materializeRedirect(router, lane, route, outcome, signal, notify = true) {
+	if (outcome[0] !== REDIRECTED) return outcome;
+	signal?.throwIfAborted();
+	try {
+		outcome[1].options._fromLocation = lane.location;
+		router.resolveRedirect(outcome[1]);
+		signal?.throwIfAborted();
+		return outcome;
+	} catch (cause) {
+		signal?.throwIfAborted();
+		return notify ? normalizeError(router, lane, route, cause, signal, false) : [ERROR, cause];
+	}
+}
+function maybe(value, cause) {
+	if (cause !== void 0) return {
+		status: "error",
+		error: cause
+	};
+	return {
+		status: "success",
+		value
+	};
+}
+function navigateFrom(router, location) {
+	return (options) => router.navigate({
+		...options,
+		_fromLocation: location
+	});
+}
+function waitFor(value, signal) {
+	return signal ? waitForReason(value, signal) : value;
+}
+function resolveSsr(router, lane, index) {
+	const match = lane.matches[index];
+	const route = getRoute(router, match);
+	const parentSsr = lane.matches[index - 1]?.ssr;
+	if (router.isShell()) return route.id === rootRouteId;
+	if (parentSsr === false) return false;
+	const inherit = (value) => {
+		return value === true && parentSsr === "data-only" ? "data-only" : value;
+	};
+	const defaultSsr = router.options.defaultSsr ?? true;
+	const inheritedDefault = inherit(defaultSsr);
+	match.ssr = inheritedDefault;
+	const option = route.options.ssr;
+	if (option === void 0) return inheritedDefault;
+	if (typeof option !== "function") return inherit(option);
+	const context = {
+		search: maybe(match.search, match.searchError),
+		params: maybe(match.params, match.paramsError),
+		location: lane.location,
+		matches: lane.matches.map((candidate) => ({
+			index: candidate.index,
+			pathname: candidate.pathname,
+			fullPath: candidate.fullPath,
+			staticData: candidate.staticData,
+			id: candidate.id,
+			routeId: candidate.routeId,
+			search: maybe(candidate.search, candidate.searchError),
+			params: maybe(candidate.params, candidate.paramsError),
+			ssr: candidate.ssr
+		}))
+	};
+	try {
+		return Promise.resolve(option(context)).then((value) => inherit(value ?? defaultSsr));
+	} catch (cause) {
+		return Promise.reject(cause);
+	}
+}
+function stampNotFound(match, outcome) {
+	if (outcome[0] === NOT_FOUND && !outcome[1].routeId) outcome[1].routeId = match.routeId;
+	return outcome;
+}
+async function contextualize(router, lane, signal) {
+	const globalBoundary = lane.matches.findIndex((match) => match._notFound);
+	let end = globalBoundary < 0 ? lane.matches.length : globalBoundary + 1;
+	let failure;
+	let parentContext = { ...router.options.context ?? {} };
+	for (let index = 0; index < end; index++) {
+		const match = lane.matches[index];
+		const route = getRoute(router, match);
+		try {
+			const ssr = resolveSsr(router, lane, index);
+			match.ssr = ssr instanceof Promise ? await ssr : ssr;
+		} catch (cause) {
+			signal?.throwIfAborted();
+			failure = [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
+			end = index;
+		}
+		signal?.throwIfAborted();
+		if (failure?.[1][0] === REDIRECTED) break;
+		match.__beforeLoadContext = void 0;
+		let context = parentContext;
+		try {
+			let routeContext;
+			if (route.options.context) {
+				const routeContextOptions = {
+					deps: match.loaderDeps,
+					params: match.params,
+					context: parentContext,
+					location: lane.location,
+					navigate: navigateFrom(router, lane.location),
+					buildLocation: router.buildLocation,
+					cause: match.cause,
+					abortController: match.abortController,
+					preload: false,
+					matches: lane.matches,
+					routeId: route.id
+				};
+				routeContext = route.options.context(routeContextOptions) ?? void 0;
+			}
+			context = {
+				...parentContext,
+				...routeContext
+			};
+			match.context = context;
+		} catch (cause) {
+			signal?.throwIfAborted();
+			if (!failure) failure = [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
+			end = index;
+			break;
+		}
+		signal?.throwIfAborted();
+		if (failure) break;
+		const validationError = match.paramsError ?? match.searchError;
+		if (validationError !== void 0) {
+			failure = [index, stampNotFound(match, normalizeError(router, lane, route, validationError, signal))];
+			end = index;
+			break;
+		}
+		signal?.throwIfAborted();
+		if (match.ssr === false || !route.options.beforeLoad) {
+			parentContext = context;
+			continue;
+		}
+		const abortController = match.abortController;
+		const options = {
+			search: match.search,
+			abortController,
+			params: match.params,
+			preload: false,
+			context,
+			location: lane.location,
+			navigate: navigateFrom(router, lane.location),
+			buildLocation: router.buildLocation,
+			cause: match.cause,
+			matches: lane.matches,
+			routeId: route.id,
+			...router.options.additionalContext
+		};
+		try {
+			const beforeLoadContext = await route.options.beforeLoad(options);
+			signal?.throwIfAborted();
+			const outcome = stampNotFound(match, materializeRedirect(router, lane, route, normalize(beforeLoadContext, false), signal));
+			if (outcome[0] !== SUCCESS) {
+				failure = [index, outcome];
+				end = index;
+				break;
+			}
+			match.__beforeLoadContext = beforeLoadContext;
+			match.context = {
+				...context,
+				...beforeLoadContext
+			};
+			parentContext = match.context;
+		} catch (cause) {
+			signal?.throwIfAborted();
+			failure = [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
+			end = index;
+			break;
+		}
+	}
+	return {
+		location: lane.location,
+		matches: lane.matches,
+		end,
+		failure
+	};
+}
+function getLoaderContext(router, lane, match, route, index, tasks) {
+	return {
+		params: match.params,
+		deps: match.loaderDeps,
+		preload: false,
+		parentMatchPromise: tasks[index - 1]?.match,
+		abortController: match.abortController,
+		context: match.context,
+		location: lane.location,
+		navigate: navigateFrom(router, lane.location),
+		cause: match.cause,
+		route,
+		...router.options.additionalContext
+	};
+}
+function createLoaderTask(router, lane, index, tasks, signal) {
+	const match = lane.matches[index];
+	const route = getRoute(router, match);
+	let outcome;
+	if (match.ssr === false) outcome = Promise.resolve([SKIPPED]);
+	else {
+		const routeLoader = route.options.loader;
+		const loader = typeof routeLoader === "function" ? routeLoader : routeLoader?.handler;
+		if (!loader) outcome = Promise.resolve([SUCCESS, void 0]);
+		else outcome = Promise.resolve().then(() => loader(getLoaderContext(router, lane, match, route, index, tasks))).then((result) => normalize(result, false), (cause) => normalize(cause, true)).then((result) => {
+			if (signal?.aborted || match.abortController.signal.reason === REDIRECT_ABORT_REASON) return [SKIPPED];
+			if (result[0] === ERROR) result = normalizeError(router, lane, route, result[1], signal);
+			else result = materializeRedirect(router, lane, route, result, signal);
+			return stampNotFound(match, result);
+		});
+	}
+	const parentMatch = outcome.then((result) => {
+		const snapshot = { ...match };
+		if (result[0] === SUCCESS) {
+			snapshot.loaderData = result[1];
+			snapshot.status = "success";
+			snapshot.error = void 0;
+			snapshot.invalid = false;
+			snapshot.isFetching = false;
+		} else if (result[0] === ERROR) {
+			snapshot.status = "error";
+			snapshot.error = result[1];
+		} else if (result[0] === NOT_FOUND) {
+			snapshot.status = "notFound";
+			snapshot.error = result[1];
+		}
+		return snapshot;
+	});
+	return {
+		index,
+		outcome,
+		match: parentMatch
+	};
+}
+async function getNotFoundBoundary(router, matches, indexed, signal, fallback = 0) {
+	const cause = indexed?.[1][1];
+	let index = cause?.routeId ? matches.findIndex((match) => match.routeId === cause.routeId) : indexed?.[0] ?? matches.length - 1;
+	if (index < 0) index = 0;
+	for (let candidate = index; candidate >= 0; candidate--) {
+		const route = getRoute(router, matches[candidate]);
+		try {
+			const loading = loadRouteChunk(route, false);
+			if (loading) await loading;
+		} catch {
+			signal?.throwIfAborted();
+		}
+		signal?.throwIfAborted();
+		if (route.options.notFoundComponent) return candidate;
+	}
+	return cause?.routeId ? index : fallback;
+}
+function abortMatches(matches, start = 0, reason = MATCH_SETTLED_ABORT_REASON) {
+	for (let index = start; index < matches.length; index++) matches[index].abortController.abort(reason);
+}
+async function applyFailure(router, lane, indexed, signal) {
+	if (!indexed) {
+		const boundary = lane.matches.findIndex((match) => match._notFound);
+		if (boundary >= 0) {
+			abortMatches(lane.matches, boundary + 1);
+			return {
+				status: 404,
+				boundary,
+				kind: NOT_FOUND
+			};
+		}
+		return { status: 200 };
+	}
+	const [index, outcome] = indexed;
+	if (outcome[0] === ERROR) {
+		const match = lane.matches[index];
+		match._notFound = void 0;
+		match.status = "error";
+		match.error = outcome[1];
+		match.isFetching = false;
+		abortMatches(lane.matches, index + 1);
+		return {
+			status: 500,
+			boundary: index,
+			kind: ERROR
+		};
+	}
+	const boundary = indexed[2] ?? await getNotFoundBoundary(router, lane.matches, indexed, signal);
+	const match = lane.matches[boundary];
+	const cause = outcome[1];
+	cause.routeId = match.routeId;
+	match._notFound = void 0;
+	if (match.routeId === router.routeTree.id) {
+		match.status = "success";
+		match._notFound = true;
+		match.error = cause;
+	} else {
+		match.status = "notFound";
+		match.error = cause;
+	}
+	match.isFetching = false;
+	abortMatches(lane.matches, boundary + 1);
+	return {
+		status: 404,
+		boundary,
+		kind: NOT_FOUND
+	};
+}
+async function loadNormalChunks(router, lane, end, signal) {
+	const chunks = [];
+	for (let index = 0; index < lane.matches.length; index++) {
+		const match = lane.matches[index];
+		if (index >= end || match.ssr !== true || match.status !== "success") continue;
+		const route = getRoute(router, match);
+		try {
+			const loading = loadRouteChunk(route);
+			if (loading) {
+				const chunk = loading.then(() => {
+					signal?.throwIfAborted();
+				}, (cause) => {
+					signal?.throwIfAborted();
+					return [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
+				});
+				chunk.catch(() => {});
+				chunks.push(chunk);
+			}
+		} catch (cause) {
+			signal?.throwIfAborted();
+			chunks.push([index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))]);
+		}
+	}
+	for (const chunk of chunks) {
+		const indexed = Array.isArray(chunk) ? chunk : await chunk;
+		if (indexed) return indexed;
+	}
+}
+async function projectLane(router, lane, signal) {
+	for (const match of lane.matches) {
+		const routeOptions = getRoute(router, match).options;
+		if (routeOptions.head || routeOptions.scripts || routeOptions.headers) {
+			const context = {
+				ssr: router.options.ssr,
+				matches: lane.matches,
+				match,
+				params: match.params,
+				loaderData: match.loaderData
+			};
+			try {
+				const [head, scripts, headers] = await Promise.all([
+					routeOptions.head?.(context),
+					routeOptions.scripts?.(context),
+					routeOptions.headers?.(context)
+				]);
+				signal?.throwIfAborted();
+				match.meta = head?.meta;
+				match.links = head?.links;
+				match.headScripts = head?.scripts;
+				match.styles = head?.styles;
+				match.scripts = scripts;
+				match.headers = headers;
+			} catch (cause) {
+				signal?.throwIfAborted();
+				console.error(cause);
+			}
+		}
+		if (match.ssr === false || match.status !== "success" || match._notFound) break;
+	}
+}
+async function executeServerLane(router, location, matchedMatches, signal) {
+	const matched = {
+		location,
+		matches: matchedMatches.map((match) => ({
+			...match,
+			__beforeLoadContext: void 0,
+			context: {},
+			isFetching: false,
+			abortController: new AbortController()
+		}))
+	};
+	const abortLane = () => abortMatches(matched.matches, 0, signal?.reason ?? MATCH_SETTLED_ABORT_REASON);
+	if (signal?.aborted) {
+		abortLane();
+		signal.throwIfAborted();
+	}
+	signal?.addEventListener("abort", abortLane, { once: true });
+	try {
+		const plannedGlobalBoundary = matched.matches.findIndex((match) => match._notFound);
+		if (router.options.notFoundMode !== "root" && plannedGlobalBoundary >= 0) {
+			const boundary = await getNotFoundBoundary(router, matched.matches, void 0, signal, plannedGlobalBoundary);
+			if (boundary !== plannedGlobalBoundary) {
+				matched.matches[plannedGlobalBoundary]._notFound = void 0;
+				matched.matches[boundary]._notFound = true;
+			}
+		}
+		const lane = await contextualize(router, matched, signal);
+		signal?.throwIfAborted();
+		let loaderEnd = lane.end;
+		if (lane.failure?.[1][0] === REDIRECTED) loaderEnd = 0;
+		else if (lane.failure?.[1][0] === NOT_FOUND) {
+			lane.failure[2] = await getNotFoundBoundary(router, lane.matches, lane.failure, signal);
+			loaderEnd = Math.min(loaderEnd, lane.failure[2] + 1);
+		}
+		const tasks = [];
+		for (let index = 0; index < loaderEnd; index++) {
+			const task = createLoaderTask(router, lane, index, tasks, signal);
+			tasks.push(task);
+		}
+		let loaderFailure;
+		let control = lane.failure?.[1][0] === REDIRECTED ? lane.failure : void 0;
+		try {
+			await Promise.all(tasks.map((task) => task.outcome.then((loadedOutcome) => {
+				const match = lane.matches[task.index];
+				const outcome = loadedOutcome;
+				if (outcome[0] === SUCCESS) {
+					match.loaderData = outcome[1];
+					match.status = "success";
+					match.error = void 0;
+					match.invalid = false;
+					match.isFetching = false;
+					match.updatedAt = Date.now();
+				} else if (outcome[0] === REDIRECTED) {
+					control = [task.index, outcome];
+					throw control;
+				} else {
+					if (match.ssr !== false) {
+						match.status = "success";
+						match.error = void 0;
+						match.invalid = true;
+						match.isFetching = false;
+					}
+					if (!loaderFailure && outcome[0] !== SKIPPED) loaderFailure = [task.index, outcome];
+				}
+			})));
+		} catch (cause) {
+			if (!Array.isArray(cause)) throw cause;
+			control = cause;
+		}
+		signal?.throwIfAborted();
+		if (control?.[1][0] === REDIRECTED) {
+			abortMatches(lane.matches, 0, REDIRECT_ABORT_REASON);
+			return {
+				type: "redirect",
+				redirect: control[1][1]
+			};
+		}
+		let failure = lane.failure ?? loaderFailure;
+		const plannedBoundary = lane.matches.findIndex((match) => match._notFound);
+		let readinessEnd;
+		if (failure) {
+			const outcomeEnd = failure[2] ??= failure[1][0] === NOT_FOUND ? await getNotFoundBoundary(router, lane.matches, failure, signal) : failure[0];
+			for (const task of tasks) {
+				if (task.index >= outcomeEnd) break;
+				const outcome = await task.outcome;
+				if (outcome[0] !== SUCCESS && outcome[0] < REDIRECTED && !("loaderData" in lane.matches[task.index])) {
+					failure = [task.index, outcome];
+					failure[2] = outcome[0] === NOT_FOUND ? await getNotFoundBoundary(router, lane.matches, failure, signal) : task.index;
+					break;
+				}
+			}
+			readinessEnd = failure[2];
+		} else readinessEnd = plannedBoundary < 0 ? lane.matches.length : plannedBoundary;
+		const requiredFailure = await loadNormalChunks(router, lane, readinessEnd, signal);
+		signal?.throwIfAborted();
+		if (requiredFailure) {
+			if (requiredFailure[1][0] === REDIRECTED) {
+				abortMatches(lane.matches, 0, REDIRECT_ABORT_REASON);
+				return {
+					type: "redirect",
+					redirect: requiredFailure[1][1]
+				};
+			}
+			failure = requiredFailure;
+		}
+		const terminal = await applyFailure(router, lane, failure, signal);
+		if (terminal.boundary !== void 0) {
+			const match = lane.matches[terminal.boundary];
+			if (match.ssr === true) {
+				const route = getRoute(router, match);
+				try {
+					if (terminal.kind === ERROR) await loadRouteChunk(route, "errorComponent");
+					else if (match._notFound) await Promise.all([loadRouteChunk(route), loadRouteChunk(route, "notFoundComponent")]);
+					else await loadRouteChunk(route, "notFoundComponent");
+				} catch {}
+				signal?.throwIfAborted();
+			}
+		}
+		signal?.throwIfAborted();
+		await projectLane(router, {
+			location: lane.location,
+			matches: lane.matches
+		}, signal);
+		signal?.throwIfAborted();
+		router.serverSsr?.onCleanup((settled) => {
+			if (!settled) abortLane();
+		});
+		return {
+			type: "render",
+			status: terminal.status,
+			matches: lane.matches
+		};
+	} finally {
+		signal?.removeEventListener("abort", abortLane);
+	}
+}
+async function loadServerRoute(router, opts) {
+	if (!opts?._skipLocationUpdate) router.updateLatestLocation();
+	const next = router.latestLocation;
+	const previous = router._committed;
+	const previousEnd = router._lifecycleEnd;
+	let result;
+	try {
+		const canonical = router.buildLocation({
+			to: next.pathname,
+			search: true,
+			params: true,
+			hash: true,
+			state: true,
+			_includeValidateSearch: true
+		});
+		if (next.publicHref !== canonical.publicHref) throw redirect({ href: canonical.publicHref || "/" });
+		const changeInfo = getLocationChangeInfo(next, router.stores.resolvedLocation.get());
+		router.emit({
+			type: "onBeforeNavigate",
+			...changeInfo
+		});
+		router.emit({
+			type: "onBeforeLoad",
+			...changeInfo
+		});
+		opts?._signal?.throwIfAborted();
+		result = await waitFor(executeServerLane(router, next, router.matchRoutes(next), opts?._signal), opts?._signal);
+		opts?._signal?.throwIfAborted();
+	} catch (cause) {
+		opts?._signal?.throwIfAborted();
+		if (!isRedirect(cause)) throw cause;
+		cause.options._fromLocation = next;
+		result = {
+			type: "redirect",
+			redirect: router.resolveRedirect(cause)
+		};
+	}
+	router._serverResult = result;
+	let nextEnd = 0;
+	router.batch(() => {
+		router.stores.location.set(next);
+		router.stores.status.set("idle");
+		if (result.type === "render") {
+			router._committed = result.matches;
+			nextEnd = router._lifecycleEnd = lifecycleEnd(result.matches);
+			router.stores.setMatches(result.matches);
+			router.stores.resolvedLocation.set(next);
+		}
+	});
+	if (result.type === "render") runRouteLifecycle(router, previous, result.matches, previousEnd, nextEnd);
+	router._commitPromise?.resolve();
+	router._commitPromise = void 0;
+}
 // node_modules/@tanstack/router-core/dist/esm/utils.js
 /**
 * Return the last element of an array.
@@ -2403,1334 +3334,6 @@ function extractStrictParams(route, accumulatedParams) {
 	const parseParams = route.options.params?.parse ?? route.options.parseParams;
 	if (parseParams) Object.assign(accumulatedParams, parseParams(accumulatedParams));
 }
-// node_modules/@tanstack/router-core/dist/esm/ssr/ssr-match-id.js
-function dehydrateSsrMatchId(id) {
-	return id.replaceAll("/", "#");
-}
-// node_modules/@tanstack/router-core/dist/esm/load-client.js
-function preloadComponent(route, type) {
-	return route.options[type]?.preload?.();
-}
-function loadComponents(route, onPendingReady) {
-	const component = preloadComponent(route, "component");
-	let pending = preloadComponent(route, "pendingComponent");
-	if (onPendingReady) {
-		if (pending) pending = pending.then(onPendingReady);
-		else onPendingReady();
-	}
-	if (component && pending) return Promise.all([component, pending]).then(() => {});
-	return component ?? pending;
-}
-function loadRouteChunk(route, componentType, onPendingReady) {
-	const afterLazy = () => componentType === false ? void 0 : componentType ? preloadComponent(route, componentType) : loadComponents(route, onPendingReady);
-	const current = route._lazy;
-	if (current) return current === true ? afterLazy() : current.then(afterLazy);
-	if (!route.lazyFn) return afterLazy();
-	const promise = route.lazyFn().then((lazyRoute) => {
-		{
-			const { id: _id, ...options } = lazyRoute.options;
-			Object.assign(route.options, options);
-			route._lazy = true;
-		}
-	}, (error) => {
-		route._lazy = void 0;
-		throw error;
-	});
-	route._lazy = promise;
-	return promise.then(afterLazy);
-}
-/** Return the structural lane through the first terminal render boundary. */
-function _getRenderedMatches(matches) {
-	const end = matches.findIndex((match) => match.status !== "success" || match._notFound) + 1;
-	return end && end < matches.length ? matches.slice(0, end) : matches;
-}
-/** Return the lane whose document assets belong to the current presentation. */
-function _getAssetMatches(matches) {
-	let end = matches.length;
-	for (let index = 0; index < end; index++) {
-		const match = matches[index];
-		if (match._assetEnd !== void 0) {
-			end = Math.min(end, Math.max(index + 1, match._assetEnd));
-			continue;
-		}
-		if (match.status !== "success" || match._notFound) {
-			end = index + 1;
-			break;
-		}
-	}
-	return end < matches.length ? matches.slice(0, end) : matches;
-}
-var SUCCESS$1 = 0;
-var ERROR$1 = 1;
-var NOT_FOUND$1 = 2;
-var REDIRECTED$1 = 3;
-var CANCELED_OUTCOME = [4];
-function isControl(result) {
-	return typeof result[0] === "number";
-}
-function waitFor$1(value, signal) {
-	if (signal.aborted) return Promise.race([Promise.reject(signal), value]);
-	return new Promise((resolve, reject) => {
-		const abort = () => reject(signal);
-		signal.addEventListener("abort", abort, { once: true });
-		Promise.resolve(value).then(resolve, reject).then(() => signal.removeEventListener("abort", abort));
-	});
-}
-function getRoute$1(router, match) {
-	return router.routesById[match.routeId];
-}
-function normalize$1(value, rejected, routeId) {
-	if (isRedirect(value)) return [REDIRECTED$1, value];
-	if (isNotFound(value)) {
-		value.routeId ||= routeId;
-		return [NOT_FOUND$1, value];
-	}
-	if (!rejected) return [SUCCESS$1, value];
-	if (typeof value?.then === "function") value = new Error("A Promise was thrown", { cause: value });
-	return [ERROR$1, value];
-}
-function normalizeError$1(route, cause) {
-	let outcome = normalize$1(cause, true, route.id);
-	if (outcome[0] !== ERROR$1) return outcome;
-	try {
-		route.options.onError?.(outcome[1]);
-	} catch (onErrorCause) {
-		outcome = normalize$1(onErrorCause, true, route.id);
-	}
-	return outcome;
-}
-function normalizeLaneError(router, lane, route, cause, options) {
-	if (options[0].signal.aborted) return CANCELED_OUTCOME;
-	return materializeRedirect$1(router, lane, route, normalizeError$1(route, cause), options);
-}
-async function contextualize$1(router, lane, options, end, planSuccessfulLane, retainedEnd) {
-	const [location, matches] = lane;
-	const signal = options[0].signal;
-	const preload = !!options[3];
-	for (let index = options[6] ?? 0; index < end; index++) {
-		const match = matches[index];
-		const route = getRoute$1(router, match);
-		match.abortController = options[0];
-		const parentContext = matches[index - 1]?.context ?? router.options.context ?? {};
-		const common = {
-			params: match.params,
-			location,
-			navigate: (opts) => router.navigate({
-				...opts,
-				_fromLocation: location
-			}),
-			buildLocation: router.buildLocation,
-			cause: preload ? "preload" : match.cause,
-			abortController: options[0],
-			preload,
-			matches,
-			routeId: route.id
-		};
-		try {
-			const routeContext = match._ctx ||= route.options.context ? route.options.context({
-				...common,
-				deps: match.loaderDeps,
-				context: parentContext
-			}) || {} : void 0;
-			match.context = {
-				...parentContext,
-				...routeContext
-			};
-		} catch (cause) {
-			releaseFlight(router, match);
-			return [index, normalizeLaneError(router, lane, route, cause, options)];
-		}
-		if (signal.aborted) return [index, CANCELED_OUTCOME];
-		const validationError = match.paramsError ?? match.searchError;
-		if (validationError !== void 0) {
-			releaseFlight(router, match);
-			return [index, normalizeLaneError(router, lane, route, validationError, options)];
-		}
-		const beforeLoad = route.options.beforeLoad;
-		if (!beforeLoad) continue;
-		const previousStatus = match.status;
-		if (index >= retainedEnd) {
-			match.status = "pending";
-			options[7]?.();
-		}
-		try {
-			setFetching(router, match, "beforeLoad", options[0]);
-			const value = beforeLoad({
-				...common,
-				search: match.search,
-				context: match.context,
-				...router.options.additionalContext
-			});
-			const result = await (typeof value?.then === "function" ? waitFor$1(value, signal) : value);
-			if (signal.aborted) return [index, CANCELED_OUTCOME];
-			const outcome = materializeRedirect$1(router, lane, route, normalize$1(result, false, route.id), options);
-			if (outcome[0] !== SUCCESS$1) {
-				releaseFlight(router, match);
-				return [index, outcome];
-			}
-			match.context = {
-				...match.context,
-				...result
-			};
-		} catch (cause) {
-			releaseFlight(router, match);
-			return [index, normalizeLaneError(router, lane, route, cause, options)];
-		} finally {
-			match.status = previousStatus;
-			setFetching(router, match, false, options[0]);
-		}
-	}
-	planSuccessfulLane();
-}
-function releaseOwnedFlight(router, match, flight) {
-	if (!flight || --flight[2]) return;
-	if (router._flights?.get(match.id) === flight) {
-		const current = router._tx;
-		if (current && !current[0].signal.aborted && !current[3].includes(match) && current[3].some((candidate) => candidate.id === match.id) && current[3].some((candidate) => candidate.isFetching === "beforeLoad")) return;
-		router._flights.delete(match.id);
-	}
-	return flight[1];
-}
-function releaseFlight(router, match) {
-	const flight = match._flight;
-	match._flight = void 0;
-	releaseOwnedFlight(router, match, flight)?.abort();
-}
-/**
-* Not passing in a `next` ownership recipient
-* is equivalent to discarding the match resources
-*/
-function transferMatchResources(router, previous, next, deferSameIdFlight) {
-	const abort = [];
-	for (const match of previous) if (!next?.includes(match)) {
-		const flight = match._flight;
-		match._flight = void 0;
-		if (deferSameIdFlight && flight?.[2] === 1 && router._flights?.get(match.id) === flight && next?.some((candidate) => candidate.id === match.id)) flight[2] = 0;
-		else {
-			const controller = releaseOwnedFlight(router, match, flight);
-			if (controller) abort.push(controller);
-		}
-	}
-	for (const controller of abort) controller.abort();
-}
-function acquireMatchResources(matches) {
-	for (const match of matches) {
-		const flight = match._flight;
-		if (flight) flight[2]++;
-	}
-}
-function setFetching(router, match, value, owner) {
-	match.isFetching = value;
-	if (owner && router._tx?.[0] !== owner) return;
-	const store = router.stores.byRoute.get(match.routeId);
-	const presented = store?.get();
-	if (presented?.id === match.id) store.set({
-		...presented,
-		isFetching: value
-	});
-}
-function getLoaderContext$1(router, lane, match, route, controller, parentMatchPromise, preload) {
-	const location = lane[0];
-	return {
-		params: match.params,
-		location,
-		navigate: (opts) => router.navigate({
-			...opts,
-			_fromLocation: location
-		}),
-		cause: preload ? "preload" : match.cause,
-		abortController: controller,
-		preload,
-		deps: match.loaderDeps,
-		parentMatchPromise,
-		context: match.context,
-		route,
-		...router.options.additionalContext
-	};
-}
-async function loadResource(router, lane, match, route, loader, parentMatchPromise, options) {
-	const owner = options[0];
-	const signal = owner.signal;
-	if (signal.aborted) return CANCELED_OUTCOME;
-	if (!loader) return [SUCCESS$1, void 0];
-	let flight = match._flight;
-	setFetching(router, match, "loader", owner);
-	try {
-		if (!flight) {
-			const controller = new AbortController();
-			flight = [
-				Promise.resolve().then(() => loader(getLoaderContext$1(router, lane, match, route, controller, parentMatchPromise, !!options[3]))).then((value) => normalize$1(value, false, route.id), (cause) => normalize$1(cause, true, route.id)).then((result) => {
-					if (result[0] !== SUCCESS$1 && router._flights?.get(match.id) === flight) {
-						router._flights.delete(match.id);
-						if (!flight[2]) controller.abort();
-					}
-					return result[0] === ERROR$1 && flight[2] ? normalizeError$1(route, result[1]) : result;
-				}),
-				controller,
-				1
-			];
-			(router._flights ??= /* @__PURE__ */ new Map()).set(match.id, flight);
-		}
-		match._flight = flight;
-		match.abortController = flight[1];
-		return materializeRedirect$1(router, lane, route, await waitFor$1(flight[0], signal), options);
-	} catch (cause) {
-		if (cause !== signal || !signal.aborted) throw cause;
-		releaseFlight(router, match);
-		return CANCELED_OUTCOME;
-	} finally {
-		setFetching(router, match, false, owner);
-	}
-}
-function settleInto(match, result, preload) {
-	if (result[0] === REDIRECTED$1) return;
-	match.status = "success";
-	match.error = void 0;
-	if (result[0] === SUCCESS$1) {
-		match.loaderData = result[1];
-		match.invalid = false;
-		match.updatedAt = Date.now();
-		match.preload = preload;
-	} else match.invalid = true;
-}
-function cacheLoaderMatch(router, match, planned) {
-	const current = router._cache.get(match.id);
-	if (current !== planned || router._committed.some((candidate) => candidate.id === match.id && candidate._flight === match._flight)) return;
-	const cached = {
-		...match,
-		_notFound: void 0,
-		context: {}
-	};
-	if (cached._flight) cached._flight[2]++;
-	router._cache.set(match.id, cached);
-	if (current) releaseFlight(router, current);
-}
-function getParentSnapshot(match, outcome) {
-	if (outcome[0] === ERROR$1 || outcome[0] === NOT_FOUND$1) return {
-		...match,
-		status: outcome[0] === ERROR$1 ? "error" : "notFound",
-		error: outcome[1],
-		_flight: void 0
-	};
-	return match;
-}
-function createLoaderTask$1(router, lane, index, tasks, semanticParent, options, retainedEnd) {
-	const match = lane[1][index];
-	const route = getRoute$1(router, match);
-	const preload = !!options[3];
-	const plannedCacheMatch = router._cache.get(match.id);
-	let configured;
-	let reload = false;
-	let reloadFailure;
-	try {
-		if (match.status === "success") {
-			configured = route.options.shouldReload;
-			if (typeof configured === "function") configured = configured(getLoaderContext$1(router, lane, match, route, options[0], semanticParent, preload));
-			if (options[0].signal.aborted) reloadFailure = CANCELED_OUTCOME;
-		}
-		if (!reloadFailure) {
-			if (match.status !== "success") reload = true;
-			else {
-				const staleAge = preload || match.preload ? route.options.preloadStaleTime ?? router.options.defaultPreloadStaleTime ?? 3e4 : route.options.staleTime ?? router.options.defaultStaleTime ?? 0;
-				reload = !!(match.invalid || configured || configured === void 0 && Date.now() - match.updatedAt >= staleAge && (options[5] || match.cause === "enter" || options[2].some((candidate) => candidate.routeId === match.routeId && candidate.id !== match.id)));
-			}
-		}
-	} catch (cause) {
-		match.invalid = true;
-		releaseFlight(router, match);
-		reloadFailure = normalizeLaneError(router, lane, route, cause, options);
-	}
-	const routeLoader = route.options.loader;
-	const isLoaderFn = typeof routeLoader === "function";
-	const loader = isLoaderFn ? routeLoader : routeLoader?.handler;
-	const preloadable = !preload || route.options.preload !== false;
-	let donor = preloadable && routeLoader && true ? router._flights?.get(match.id) : void 0;
-	if (donor === match._flight || reloadFailure) donor = void 0;
-	else if (donor && !reload && !preload && configured === void 0) reload = true;
-	else if (!reload) donor = void 0;
-	const background = !!(routeLoader && reload && match.status === "success" && !preload && !options[4] && ((isLoaderFn ? void 0 : routeLoader.staleReloadMode) ?? router.options.defaultStaleReloadMode) !== "blocking");
-	const loaded = reload && preloadable;
-	const blocking = loaded && !background && (match.status !== "success" || !!routeLoader);
-	const onReady = index >= retainedEnd ? options[7] : void 0;
-	const onLazyReady = route.lazyFn && route._lazy !== true ? onReady : void 0;
-	if (loaded && !routeLoader) {
-		match.invalid = false;
-		match.updatedAt = Date.now();
-	}
-	if (donor) donor[2]++;
-	if (blocking) {
-		const acceptedFlight = match._flight;
-		match._flight = donor;
-		releaseOwnedFlight(router, match, acceptedFlight)?.abort();
-		if (index >= retainedEnd) match.status = "pending";
-		onReady?.();
-	}
-	if (!loaded) match.isFetching = false;
-	const outcome = !reloadFailure && blocking ? loadResource(router, lane, match, route, loader, semanticParent, options).then((result) => {
-		settleInto(match, result, preload);
-		if (result[0] === SUCCESS$1) {
-			if (routeLoader && !options[0].signal.aborted) cacheLoaderMatch(router, match, plannedCacheMatch);
-			if (index >= retainedEnd) match.status = "pending";
-		}
-		return result;
-	}) : Promise.resolve(reloadFailure ?? [SUCCESS$1, match.loaderData]);
-	const chunkFailure = (async () => {
-		try {
-			const chunk = loadRouteChunk(route, void 0, onLazyReady);
-			if (chunk) await waitFor$1(chunk, options[0].signal);
-		} catch (cause) {
-			if (!lane[1].some((candidate, candidateIndex) => candidateIndex <= index && (candidate.status === "error" || candidate.status === "notFound" || candidate._notFound))) return [index, normalizeLaneError(router, lane, route, cause, options)];
-		}
-		const result = await outcome;
-		if (blocking && result[0] === SUCCESS$1 && match.status === "pending" && !options[0].signal.aborted) {
-			match.status = "success";
-			onReady?.();
-		}
-	})();
-	tasks.push([
-		index,
-		outcome,
-		chunkFailure
-	]);
-	if (!background) return outcome.then((result) => getParentSnapshot(match, result));
-	const candidate = {
-		...match,
-		status: "pending",
-		preload: false,
-		_flight: donor
-	};
-	match.invalid = false;
-	match.isFetching = "loader";
-	const backgroundOutcome = loadResource(router, lane, candidate, route, loader, semanticParent, options).then((result) => {
-		match.isFetching = false;
-		settleInto(candidate, result, false);
-		return result;
-	});
-	(lane[2] ??= []).push([
-		index,
-		backgroundOutcome,
-		chunkFailure,
-		candidate
-	]);
-	return backgroundOutcome.then((result) => getParentSnapshot(candidate, result));
-}
-async function getNotFoundBoundary$1(router, matches, indexed, signal, fallback = 0) {
-	const cause = indexed?.[1][1];
-	let index = cause?.routeId ? matches.findIndex((match) => match.routeId === cause.routeId) : indexed?.[0] ?? matches.length - 1;
-	if (index < 0) index = 0;
-	for (let i = index; i >= 0; i--) {
-		const route = getRoute$1(router, matches[i]);
-		try {
-			const loading = loadRouteChunk(route, false);
-			if (loading) await waitFor$1(loading, signal);
-		} catch (cause) {
-			if (cause === signal && signal.aborted) throw cause;
-		}
-		if (route.options.notFoundComponent) return i;
-	}
-	return cause?.routeId ? index : fallback;
-}
-function discardBackground(router, lane) {
-	if (lane[2]) {
-		transferMatchResources(router, lane[2].map((task) => task[3]));
-		lane[2] = void 0;
-	}
-}
-async function settleTasks(tasks, serialFailure, redirectTasks, gate) {
-	let loaderFailure;
-	try {
-		await Promise.all(tasks.map((task) => task[1].then(async (outcome) => {
-			const taskIndex = task[0];
-			if (gate && taskIndex >= await gate) return;
-			if (outcome[0] >= REDIRECTED$1) throw [taskIndex, outcome];
-			if (!loaderFailure && outcome[0] !== SUCCESS$1) {
-				loaderFailure = [taskIndex, outcome];
-				await Promise.all((redirectTasks ?? []).map((nextTask) => {
-					if (nextTask[0] <= taskIndex) return;
-					return nextTask[1].then((nextOutcome) => {
-						if (nextOutcome[0] === REDIRECTED$1) throw [nextTask[0], nextOutcome];
-					});
-				}));
-			}
-		})));
-	} catch (cause) {
-		return cause;
-	}
-	return serialFailure ?? loaderFailure;
-}
-function materializeRedirect$1(router, lane, route, outcome, options, failed) {
-	while (outcome[0] === REDIRECTED$1) {
-		const redirect = outcome[1];
-		const redirectOptions = redirect.options;
-		try {
-			if (redirectOptions.href || redirect.headers.has("Location")) {
-				router.resolveRedirect(redirect);
-				if (redirectOptions.reloadDocument) return outcome;
-			}
-			if (redirectOptions.reloadDocument ? options[3] : options[1] >= 20) return outcome;
-			const location = router.buildLocation({
-				...redirectOptions,
-				_fromLocation: lane[0],
-				_includeValidateSearch: true
-			});
-			const publicLocation = location.maskedLocation ?? location;
-			if (publicLocation.external) {
-				const resolved = redirect.clone();
-				resolved.options = { ...redirectOptions };
-				resolved.headers.set("Location", publicLocation.publicHref);
-				router.resolveRedirect(resolved);
-				return options[3] ? [REDIRECTED$1, resolved] : [
-					REDIRECTED$1,
-					resolved,
-					publicLocation
-				];
-			}
-			return [
-				REDIRECTED$1,
-				redirect,
-				location
-			];
-		} catch (cause) {
-			outcome = failed ? [ERROR$1, cause] : normalizeError$1(route, cause);
-			failed = true;
-		}
-	}
-	return outcome;
-}
-async function reduceLane(router, lane, tasks, controller, settlement, onReady) {
-	const matches = lane[1];
-	let failure = await settlement;
-	let redirectLimitExceeded = false;
-	const plannedBoundary = matches.findIndex((match) => match._notFound);
-	const boundaryOf = (found) => found[1][0] === NOT_FOUND$1 ? getNotFoundBoundary$1(router, matches, found, controller.signal) : found[0];
-	let readinessEnd = plannedBoundary < 0 ? matches.length : plannedBoundary;
-	if ((failure?.[1][0] ?? 0) >= REDIRECTED$1) readinessEnd = 0;
-	else if (failure) {
-		readinessEnd = failure[2] ??= await boundaryOf(failure);
-		for (const task of tasks) {
-			if (task[0] >= readinessEnd) break;
-			const outcome = await task[1];
-			if (outcome[0] !== SUCCESS$1 && outcome[0] < REDIRECTED$1 && !("loaderData" in matches[task[0]])) {
-				failure = [task[0], outcome];
-				readinessEnd = failure[2] = await boundaryOf(failure);
-				break;
-			}
-		}
-	}
-	for (const task of tasks) {
-		if (task[0] >= readinessEnd) break;
-		const chunkFailure = await task[2];
-		if (!chunkFailure) continue;
-		failure = chunkFailure;
-		break;
-	}
-	if ((failure?.[1][0] ?? 0) >= REDIRECTED$1) {
-		const outcome = failure[1];
-		if (outcome[0] !== REDIRECTED$1 || outcome[1].options.reloadDocument || outcome[2]) {
-			discardBackground(router, lane);
-			return outcome;
-		}
-		redirectLimitExceeded = true;
-		failure = [0, [ERROR$1, /* @__PURE__ */ new Error("Too many redirects")]];
-	}
-	const boundary = failure ? failure[2] ?? await boundaryOf(failure) : plannedBoundary;
-	if (boundary >= 0) {
-		const outcome = failure?.[1];
-		const kind = outcome?.[0];
-		const match = matches[boundary];
-		const cause = outcome?.[1];
-		const install = () => {
-			if (outcome) {
-				match._notFound = void 0;
-				if (kind === ERROR$1) match.status = "error";
-				else {
-					cause.routeId = match.routeId;
-					if (match.routeId === router.routeTree.id) {
-						match.status = "success";
-						match._notFound = true;
-					} else match.status = "notFound";
-				}
-				match.error = cause;
-				match.isFetching = false;
-			}
-		};
-		install();
-		if (!outcome) onReady?.();
-		const route = getRoute$1(router, match);
-		try {
-			await waitFor$1(outcome ? Promise.resolve().then(() => loadRouteChunk(route, kind === ERROR$1 ? "errorComponent" : "notFoundComponent")) : Promise.all([loadRouteChunk(route), loadRouteChunk(route, "notFoundComponent")]), controller.signal);
-		} catch (cause) {
-			if (cause === controller.signal && controller.signal.aborted) {
-				discardBackground(router, lane);
-				return CANCELED_OUTCOME;
-			}
-		}
-		if (!outcome) match.status = "success";
-		else if (redirectLimitExceeded) {
-			controller.abort();
-			await Promise.all([
-				...tasks.map((task) => task[1]),
-				...tasks.map((task) => task[2]),
-				...(lane[2] ?? []).map((task) => task[1])
-			]);
-			discardBackground(router, lane);
-			transferMatchResources(router, matches);
-			install();
-		}
-	}
-	return lane;
-}
-async function projectLane$1(router, lane, signal, start = 0, end = lane[1].length) {
-	const matches = lane[1];
-	for (let index = start; index < end; index++) {
-		const match = matches[index];
-		const routeOptions = getRoute$1(router, match).options;
-		if (routeOptions.head || routeOptions.scripts) try {
-			const context = {
-				ssr: router.options.ssr,
-				matches,
-				match,
-				params: match.params,
-				loaderData: match.loaderData
-			};
-			const [head, scripts] = await waitFor$1(Promise.all([routeOptions.head?.(context), routeOptions.scripts?.(context)]), signal);
-			match.meta = head?.meta;
-			match.links = head?.links;
-			match.headScripts = head?.scripts;
-			match.styles = head?.styles;
-			match.scripts = scripts;
-		} catch (cause) {
-			if (cause === signal && signal.aborted) break;
-			console.error(cause);
-		}
-		if (match.status !== "success" || match._notFound) break;
-	}
-	return lane;
-}
-async function executeClientLane(router, location, matches, options) {
-	const matched = [location, matches];
-	const signal = options[0].signal;
-	let reduced;
-	try {
-		const presented = router.stores.matches.get();
-		let plannedBoundary = matches.findIndex((match) => match._notFound);
-		if (router.options.notFoundMode !== "root" && plannedBoundary >= 0) {
-			const boundary = await getNotFoundBoundary$1(router, matches, void 0, signal, plannedBoundary);
-			matches[plannedBoundary]._notFound = void 0;
-			matches[boundary]._notFound = true;
-			plannedBoundary = boundary;
-		}
-		let end = plannedBoundary < 0 ? matches.length : plannedBoundary + 1;
-		let retainedEnd = 0;
-		while (retainedEnd < end && retainedEnd !== plannedBoundary) {
-			const match = matches[retainedEnd];
-			const committed = options[2][retainedEnd];
-			const visible = presented[retainedEnd];
-			if (committed?.id !== match.id || committed.status !== "success" || match.preload || visible?.id !== match.id || visible.status !== "success") break;
-			retainedEnd++;
-			if (committed._notFound || visible._notFound) break;
-		}
-		const tasks = [];
-		const start = options[6] ?? 0;
-		let semanticParent = start ? Promise.resolve(matches[start - 1]) : void 0;
-		const planSuccessfulLane = () => {
-			for (let index = start; index < end; index++) {
-				if (signal.aborted) break;
-				semanticParent = createLoaderTask$1(router, matched, index, tasks, semanticParent, options, retainedEnd);
-			}
-		};
-		const failure = await contextualize$1(router, matched, options, end, planSuccessfulLane, retainedEnd);
-		if (failure) {
-			options[4] = true;
-			end = failure[0];
-			if (failure[1][0] === NOT_FOUND$1) {
-				const boundary = await getNotFoundBoundary$1(router, matches, failure, signal);
-				failure[2] = boundary;
-				end = Math.min(end, boundary + 1);
-			} else if (failure[1][0] >= REDIRECTED$1) end = 0;
-			planSuccessfulLane();
-		}
-		if (!signal.aborted && !options[3]) {
-			const abort = [];
-			for (const [id, flight] of router._flights ?? []) if (!flight[2]) {
-				router._flights.delete(id);
-				abort.push(flight[1]);
-			}
-			for (const controller of abort) controller.abort();
-		}
-		const reduction = reduceLane(router, matched, tasks, options[0], settleTasks(tasks, failure, matched[2]), options[7]);
-		if (matched[2]?.length) matched[3] = settleTasks(matched[2], void 0, void 0, reduction.then((foreground) => isControl(foreground) ? 0 : _getRenderedMatches(matches).length, () => 0));
-		reduced = await reduction;
-	} catch (cause) {
-		discardBackground(router, matched);
-		if (cause === signal && signal.aborted) return CANCELED_OUTCOME;
-		throw cause;
-	}
-	if (isControl(reduced)) return reduced;
-	return projectLane$1(router, reduced, signal, options[6] === matches.length ? options[6] : 0);
-}
-async function preloadClientRoute(router, opts) {
-	let location = router.buildLocation(opts);
-	for (let redirects = 0;; redirects++) {
-		const base = router._committed;
-		const controller = new AbortController();
-		let matches;
-		let active;
-		let result;
-		try {
-			try {
-				matches = router.matchRoutes(location, { _controller: controller });
-				acquireMatchResources(matches);
-				active = (router._preloads ??= /* @__PURE__ */ new Map()).set(controller, matches);
-				result = await executeClientLane(router, location, matches, [
-					controller,
-					redirects,
-					base,
-					true
-				]);
-			} finally {
-				if (active) {
-					active = active.delete(controller);
-					transferMatchResources(router, matches);
-				}
-				controller.abort();
-			}
-			if (!isControl(result)) return result[1];
-			if (!active || result.length < 3 || false) return;
-			location = result[2];
-		} catch (cause) {
-			if (!isNotFound(cause)) console.error(cause);
-			return;
-		}
-	}
-}
-// node_modules/@tanstack/router-core/dist/esm/await-signal.js
-function observeLate(callback, value) {
-	if (!callback) return;
-	try {
-		const result = callback(value);
-		if (result !== void 0) Promise.resolve(result).catch(() => {});
-	} catch {}
-}
-/**
-* Await `value` unless `signal` aborts first. A result that settles after the
-* abort is passed to `onLate` / `onLateError` instead.
-*
-* One abort listener per wait: SSR requests nest at most a few waits on one
-* signal, so pooling them was measurably slower than this.
-*/
-function waitForReason(value, signal, onLate, onLateError) {
-	const promise = Promise.resolve(value);
-	if (signal.aborted) {
-		promise.then((result) => observeLate(onLate, result), (error) => observeLate(onLateError, error));
-		return Promise.reject(signal.reason);
-	}
-	return new Promise((resolve, reject) => {
-		const abort = () => reject(signal.reason);
-		signal.addEventListener("abort", abort, { once: true });
-		promise.then((result) => {
-			signal.removeEventListener("abort", abort);
-			if (signal.aborted) observeLate(onLate, result);
-			else resolve(result);
-		}, (error) => {
-			signal.removeEventListener("abort", abort);
-			if (signal.aborted) observeLate(onLateError, error);
-			else reject(error);
-		});
-	});
-}
-// node_modules/@tanstack/router-core/dist/esm/load-server.js
-var SUCCESS = 0;
-var ERROR = 1;
-var NOT_FOUND = 2;
-var REDIRECTED = 3;
-var SKIPPED = 4;
-var MATCH_SETTLED_ABORT_REASON = Object.freeze({
-	name: "AbortError",
-	message: "TanStack Router aborted this server match because it settled."
-});
-var REDIRECT_ABORT_REASON = Object.freeze({
-	name: "AbortError",
-	message: "TanStack Router aborted this server match because of a redirect."
-});
-function getRoute(router, match) {
-	return router.routesById[match.routeId];
-}
-function normalize(value, rejected) {
-	if (isRedirect(value)) return [REDIRECTED, value];
-	if (isNotFound(value)) return [NOT_FOUND, value];
-	if (rejected && typeof value?.then === "function") value = new Error("A Promise was thrown", { cause: value });
-	return rejected ? [ERROR, value] : [SUCCESS, value];
-}
-function normalizeError(router, lane, route, cause, signal, notify = true) {
-	signal?.throwIfAborted();
-	let outcome = normalize(cause, true);
-	if (outcome[0] !== ERROR) return materializeRedirect(router, lane, route, outcome, signal, notify);
-	try {
-		route.options.onError?.(outcome[1]);
-	} catch (onErrorCause) {
-		outcome = normalize(onErrorCause, true);
-	}
-	signal?.throwIfAborted();
-	return materializeRedirect(router, lane, route, outcome, signal, notify);
-}
-function materializeRedirect(router, lane, route, outcome, signal, notify = true) {
-	if (outcome[0] !== REDIRECTED) return outcome;
-	signal?.throwIfAborted();
-	try {
-		outcome[1].options._fromLocation = lane.location;
-		router.resolveRedirect(outcome[1]);
-		signal?.throwIfAborted();
-		return outcome;
-	} catch (cause) {
-		signal?.throwIfAborted();
-		return notify ? normalizeError(router, lane, route, cause, signal, false) : [ERROR, cause];
-	}
-}
-function maybe(value, cause) {
-	if (cause !== void 0) return {
-		status: "error",
-		error: cause
-	};
-	return {
-		status: "success",
-		value
-	};
-}
-function navigateFrom(router, location) {
-	return (options) => router.navigate({
-		...options,
-		_fromLocation: location
-	});
-}
-function waitFor(value, signal) {
-	return signal ? waitForReason(value, signal) : value;
-}
-function resolveSsr(router, lane, index) {
-	const match = lane.matches[index];
-	const route = getRoute(router, match);
-	const parentSsr = lane.matches[index - 1]?.ssr;
-	if (router.isShell()) return route.id === rootRouteId;
-	if (parentSsr === false) return false;
-	const inherit = (value) => {
-		return value === true && parentSsr === "data-only" ? "data-only" : value;
-	};
-	const defaultSsr = router.options.defaultSsr ?? true;
-	const inheritedDefault = inherit(defaultSsr);
-	match.ssr = inheritedDefault;
-	const option = route.options.ssr;
-	if (option === void 0) return inheritedDefault;
-	if (typeof option !== "function") return inherit(option);
-	const context = {
-		search: maybe(match.search, match.searchError),
-		params: maybe(match.params, match.paramsError),
-		location: lane.location,
-		matches: lane.matches.map((candidate) => ({
-			index: candidate.index,
-			pathname: candidate.pathname,
-			fullPath: candidate.fullPath,
-			staticData: candidate.staticData,
-			id: candidate.id,
-			routeId: candidate.routeId,
-			search: maybe(candidate.search, candidate.searchError),
-			params: maybe(candidate.params, candidate.paramsError),
-			ssr: candidate.ssr
-		}))
-	};
-	try {
-		return Promise.resolve(option(context)).then((value) => inherit(value ?? defaultSsr));
-	} catch (cause) {
-		return Promise.reject(cause);
-	}
-}
-function stampNotFound(match, outcome) {
-	if (outcome[0] === NOT_FOUND && !outcome[1].routeId) outcome[1].routeId = match.routeId;
-	return outcome;
-}
-async function contextualize(router, lane, signal) {
-	const globalBoundary = lane.matches.findIndex((match) => match._notFound);
-	let end = globalBoundary < 0 ? lane.matches.length : globalBoundary + 1;
-	let failure;
-	let parentContext = { ...router.options.context ?? {} };
-	for (let index = 0; index < end; index++) {
-		const match = lane.matches[index];
-		const route = getRoute(router, match);
-		try {
-			const ssr = resolveSsr(router, lane, index);
-			match.ssr = ssr instanceof Promise ? await ssr : ssr;
-		} catch (cause) {
-			signal?.throwIfAborted();
-			failure = [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
-			end = index;
-		}
-		signal?.throwIfAborted();
-		if (failure?.[1][0] === REDIRECTED) break;
-		match.__beforeLoadContext = void 0;
-		let context = parentContext;
-		try {
-			let routeContext;
-			if (route.options.context) {
-				const routeContextOptions = {
-					deps: match.loaderDeps,
-					params: match.params,
-					context: parentContext,
-					location: lane.location,
-					navigate: navigateFrom(router, lane.location),
-					buildLocation: router.buildLocation,
-					cause: match.cause,
-					abortController: match.abortController,
-					preload: false,
-					matches: lane.matches,
-					routeId: route.id
-				};
-				routeContext = route.options.context(routeContextOptions) ?? void 0;
-			}
-			context = {
-				...parentContext,
-				...routeContext
-			};
-			match.context = context;
-		} catch (cause) {
-			signal?.throwIfAborted();
-			if (!failure) failure = [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
-			end = index;
-			break;
-		}
-		signal?.throwIfAborted();
-		if (failure) break;
-		const validationError = match.paramsError ?? match.searchError;
-		if (validationError !== void 0) {
-			failure = [index, stampNotFound(match, normalizeError(router, lane, route, validationError, signal))];
-			end = index;
-			break;
-		}
-		signal?.throwIfAborted();
-		if (match.ssr === false || !route.options.beforeLoad) {
-			parentContext = context;
-			continue;
-		}
-		const abortController = match.abortController;
-		const options = {
-			search: match.search,
-			abortController,
-			params: match.params,
-			preload: false,
-			context,
-			location: lane.location,
-			navigate: navigateFrom(router, lane.location),
-			buildLocation: router.buildLocation,
-			cause: match.cause,
-			matches: lane.matches,
-			routeId: route.id,
-			...router.options.additionalContext
-		};
-		try {
-			const beforeLoadContext = await route.options.beforeLoad(options);
-			signal?.throwIfAborted();
-			const outcome = stampNotFound(match, materializeRedirect(router, lane, route, normalize(beforeLoadContext, false), signal));
-			if (outcome[0] !== SUCCESS) {
-				failure = [index, outcome];
-				end = index;
-				break;
-			}
-			match.__beforeLoadContext = beforeLoadContext;
-			match.context = {
-				...context,
-				...beforeLoadContext
-			};
-			parentContext = match.context;
-		} catch (cause) {
-			signal?.throwIfAborted();
-			failure = [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
-			end = index;
-			break;
-		}
-	}
-	return {
-		location: lane.location,
-		matches: lane.matches,
-		end,
-		failure
-	};
-}
-function getLoaderContext(router, lane, match, route, index, tasks) {
-	return {
-		params: match.params,
-		deps: match.loaderDeps,
-		preload: false,
-		parentMatchPromise: tasks[index - 1]?.match,
-		abortController: match.abortController,
-		context: match.context,
-		location: lane.location,
-		navigate: navigateFrom(router, lane.location),
-		cause: match.cause,
-		route,
-		...router.options.additionalContext
-	};
-}
-function createLoaderTask(router, lane, index, tasks, signal) {
-	const match = lane.matches[index];
-	const route = getRoute(router, match);
-	let outcome;
-	if (match.ssr === false) outcome = Promise.resolve([SKIPPED]);
-	else {
-		const routeLoader = route.options.loader;
-		const loader = typeof routeLoader === "function" ? routeLoader : routeLoader?.handler;
-		if (!loader) outcome = Promise.resolve([SUCCESS, void 0]);
-		else outcome = Promise.resolve().then(() => loader(getLoaderContext(router, lane, match, route, index, tasks))).then((result) => normalize(result, false), (cause) => normalize(cause, true)).then((result) => {
-			if (signal?.aborted || match.abortController.signal.reason === REDIRECT_ABORT_REASON) return [SKIPPED];
-			if (result[0] === ERROR) result = normalizeError(router, lane, route, result[1], signal);
-			else result = materializeRedirect(router, lane, route, result, signal);
-			return stampNotFound(match, result);
-		});
-	}
-	const parentMatch = outcome.then((result) => {
-		const snapshot = { ...match };
-		if (result[0] === SUCCESS) {
-			snapshot.loaderData = result[1];
-			snapshot.status = "success";
-			snapshot.error = void 0;
-			snapshot.invalid = false;
-			snapshot.isFetching = false;
-		} else if (result[0] === ERROR) {
-			snapshot.status = "error";
-			snapshot.error = result[1];
-		} else if (result[0] === NOT_FOUND) {
-			snapshot.status = "notFound";
-			snapshot.error = result[1];
-		}
-		return snapshot;
-	});
-	return {
-		index,
-		outcome,
-		match: parentMatch
-	};
-}
-async function getNotFoundBoundary(router, matches, indexed, signal, fallback = 0) {
-	const cause = indexed?.[1][1];
-	let index = cause?.routeId ? matches.findIndex((match) => match.routeId === cause.routeId) : indexed?.[0] ?? matches.length - 1;
-	if (index < 0) index = 0;
-	for (let candidate = index; candidate >= 0; candidate--) {
-		const route = getRoute(router, matches[candidate]);
-		try {
-			const loading = loadRouteChunk(route, false);
-			if (loading) await loading;
-		} catch {
-			signal?.throwIfAborted();
-		}
-		signal?.throwIfAborted();
-		if (route.options.notFoundComponent) return candidate;
-	}
-	return cause?.routeId ? index : fallback;
-}
-function abortMatches(matches, start = 0, reason = MATCH_SETTLED_ABORT_REASON) {
-	for (let index = start; index < matches.length; index++) matches[index].abortController.abort(reason);
-}
-async function applyFailure(router, lane, indexed, signal) {
-	if (!indexed) {
-		const boundary = lane.matches.findIndex((match) => match._notFound);
-		if (boundary >= 0) {
-			abortMatches(lane.matches, boundary + 1);
-			return {
-				status: 404,
-				boundary,
-				kind: NOT_FOUND
-			};
-		}
-		return { status: 200 };
-	}
-	const [index, outcome] = indexed;
-	if (outcome[0] === ERROR) {
-		const match = lane.matches[index];
-		match._notFound = void 0;
-		match.status = "error";
-		match.error = outcome[1];
-		match.isFetching = false;
-		abortMatches(lane.matches, index + 1);
-		return {
-			status: 500,
-			boundary: index,
-			kind: ERROR
-		};
-	}
-	const boundary = indexed[2] ?? await getNotFoundBoundary(router, lane.matches, indexed, signal);
-	const match = lane.matches[boundary];
-	const cause = outcome[1];
-	cause.routeId = match.routeId;
-	match._notFound = void 0;
-	if (match.routeId === router.routeTree.id) {
-		match.status = "success";
-		match._notFound = true;
-		match.error = cause;
-	} else {
-		match.status = "notFound";
-		match.error = cause;
-	}
-	match.isFetching = false;
-	abortMatches(lane.matches, boundary + 1);
-	return {
-		status: 404,
-		boundary,
-		kind: NOT_FOUND
-	};
-}
-async function loadNormalChunks(router, lane, end, signal) {
-	const chunks = [];
-	for (let index = 0; index < lane.matches.length; index++) {
-		const match = lane.matches[index];
-		if (index >= end || match.ssr !== true || match.status !== "success") continue;
-		const route = getRoute(router, match);
-		try {
-			const loading = loadRouteChunk(route);
-			if (loading) {
-				const chunk = loading.then(() => {
-					signal?.throwIfAborted();
-				}, (cause) => {
-					signal?.throwIfAborted();
-					return [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
-				});
-				chunk.catch(() => {});
-				chunks.push(chunk);
-			}
-		} catch (cause) {
-			signal?.throwIfAborted();
-			chunks.push([index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))]);
-		}
-	}
-	for (const chunk of chunks) {
-		const indexed = Array.isArray(chunk) ? chunk : await chunk;
-		if (indexed) return indexed;
-	}
-}
-async function projectLane(router, lane, signal) {
-	for (const match of lane.matches) {
-		const routeOptions = getRoute(router, match).options;
-		if (routeOptions.head || routeOptions.scripts || routeOptions.headers) {
-			const context = {
-				ssr: router.options.ssr,
-				matches: lane.matches,
-				match,
-				params: match.params,
-				loaderData: match.loaderData
-			};
-			try {
-				const [head, scripts, headers] = await Promise.all([
-					routeOptions.head?.(context),
-					routeOptions.scripts?.(context),
-					routeOptions.headers?.(context)
-				]);
-				signal?.throwIfAborted();
-				match.meta = head?.meta;
-				match.links = head?.links;
-				match.headScripts = head?.scripts;
-				match.styles = head?.styles;
-				match.scripts = scripts;
-				match.headers = headers;
-			} catch (cause) {
-				signal?.throwIfAborted();
-				console.error(cause);
-			}
-		}
-		if (match.ssr === false || match.status !== "success" || match._notFound) break;
-	}
-}
-async function executeServerLane(router, location, matchedMatches, signal) {
-	const matched = {
-		location,
-		matches: matchedMatches.map((match) => ({
-			...match,
-			__beforeLoadContext: void 0,
-			context: {},
-			isFetching: false,
-			abortController: new AbortController()
-		}))
-	};
-	const abortLane = () => abortMatches(matched.matches, 0, signal?.reason ?? MATCH_SETTLED_ABORT_REASON);
-	if (signal?.aborted) {
-		abortLane();
-		signal.throwIfAborted();
-	}
-	signal?.addEventListener("abort", abortLane, { once: true });
-	try {
-		const plannedGlobalBoundary = matched.matches.findIndex((match) => match._notFound);
-		if (router.options.notFoundMode !== "root" && plannedGlobalBoundary >= 0) {
-			const boundary = await getNotFoundBoundary(router, matched.matches, void 0, signal, plannedGlobalBoundary);
-			if (boundary !== plannedGlobalBoundary) {
-				matched.matches[plannedGlobalBoundary]._notFound = void 0;
-				matched.matches[boundary]._notFound = true;
-			}
-		}
-		const lane = await contextualize(router, matched, signal);
-		signal?.throwIfAborted();
-		let loaderEnd = lane.end;
-		if (lane.failure?.[1][0] === REDIRECTED) loaderEnd = 0;
-		else if (lane.failure?.[1][0] === NOT_FOUND) {
-			lane.failure[2] = await getNotFoundBoundary(router, lane.matches, lane.failure, signal);
-			loaderEnd = Math.min(loaderEnd, lane.failure[2] + 1);
-		}
-		const tasks = [];
-		for (let index = 0; index < loaderEnd; index++) {
-			const task = createLoaderTask(router, lane, index, tasks, signal);
-			tasks.push(task);
-		}
-		let loaderFailure;
-		let control = lane.failure?.[1][0] === REDIRECTED ? lane.failure : void 0;
-		try {
-			await Promise.all(tasks.map((task) => task.outcome.then((loadedOutcome) => {
-				const match = lane.matches[task.index];
-				const outcome = loadedOutcome;
-				if (outcome[0] === SUCCESS) {
-					match.loaderData = outcome[1];
-					match.status = "success";
-					match.error = void 0;
-					match.invalid = false;
-					match.isFetching = false;
-					match.updatedAt = Date.now();
-				} else if (outcome[0] === REDIRECTED) {
-					control = [task.index, outcome];
-					throw control;
-				} else {
-					if (match.ssr !== false) {
-						match.status = "success";
-						match.error = void 0;
-						match.invalid = true;
-						match.isFetching = false;
-					}
-					if (!loaderFailure && outcome[0] !== SKIPPED) loaderFailure = [task.index, outcome];
-				}
-			})));
-		} catch (cause) {
-			if (!Array.isArray(cause)) throw cause;
-			control = cause;
-		}
-		signal?.throwIfAborted();
-		if (control?.[1][0] === REDIRECTED) {
-			abortMatches(lane.matches, 0, REDIRECT_ABORT_REASON);
-			return {
-				type: "redirect",
-				redirect: control[1][1]
-			};
-		}
-		let failure = lane.failure ?? loaderFailure;
-		const plannedBoundary = lane.matches.findIndex((match) => match._notFound);
-		let readinessEnd;
-		if (failure) {
-			const outcomeEnd = failure[2] ??= failure[1][0] === NOT_FOUND ? await getNotFoundBoundary(router, lane.matches, failure, signal) : failure[0];
-			for (const task of tasks) {
-				if (task.index >= outcomeEnd) break;
-				const outcome = await task.outcome;
-				if (outcome[0] !== SUCCESS && outcome[0] < REDIRECTED && !("loaderData" in lane.matches[task.index])) {
-					failure = [task.index, outcome];
-					failure[2] = outcome[0] === NOT_FOUND ? await getNotFoundBoundary(router, lane.matches, failure, signal) : task.index;
-					break;
-				}
-			}
-			readinessEnd = failure[2];
-		} else readinessEnd = plannedBoundary < 0 ? lane.matches.length : plannedBoundary;
-		const requiredFailure = await loadNormalChunks(router, lane, readinessEnd, signal);
-		signal?.throwIfAborted();
-		if (requiredFailure) {
-			if (requiredFailure[1][0] === REDIRECTED) {
-				abortMatches(lane.matches, 0, REDIRECT_ABORT_REASON);
-				return {
-					type: "redirect",
-					redirect: requiredFailure[1][1]
-				};
-			}
-			failure = requiredFailure;
-		}
-		const terminal = await applyFailure(router, lane, failure, signal);
-		if (terminal.boundary !== void 0) {
-			const match = lane.matches[terminal.boundary];
-			if (match.ssr === true) {
-				const route = getRoute(router, match);
-				try {
-					if (terminal.kind === ERROR) await loadRouteChunk(route, "errorComponent");
-					else if (match._notFound) await Promise.all([loadRouteChunk(route), loadRouteChunk(route, "notFoundComponent")]);
-					else await loadRouteChunk(route, "notFoundComponent");
-				} catch {}
-				signal?.throwIfAborted();
-			}
-		}
-		signal?.throwIfAborted();
-		await projectLane(router, {
-			location: lane.location,
-			matches: lane.matches
-		}, signal);
-		signal?.throwIfAborted();
-		router.serverSsr?.onCleanup((settled) => {
-			if (!settled) abortLane();
-		});
-		return {
-			type: "render",
-			status: terminal.status,
-			matches: lane.matches
-		};
-	} finally {
-		signal?.removeEventListener("abort", abortLane);
-	}
-}
-async function loadServerRoute(router, opts) {
-	if (!opts?._skipLocationUpdate) router.updateLatestLocation();
-	const next = router.latestLocation;
-	const previous = router._committed;
-	const previousEnd = router._lifecycleEnd;
-	let result;
-	try {
-		const canonical = router.buildLocation({
-			to: next.pathname,
-			search: true,
-			params: true,
-			hash: true,
-			state: true,
-			_includeValidateSearch: true
-		});
-		if (next.publicHref !== canonical.publicHref) throw redirect({ href: canonical.publicHref || "/" });
-		const changeInfo = getLocationChangeInfo(next, router.stores.resolvedLocation.get());
-		router.emit({
-			type: "onBeforeNavigate",
-			...changeInfo
-		});
-		router.emit({
-			type: "onBeforeLoad",
-			...changeInfo
-		});
-		opts?._signal?.throwIfAborted();
-		result = await waitFor(executeServerLane(router, next, router.matchRoutes(next), opts?._signal), opts?._signal);
-		opts?._signal?.throwIfAborted();
-	} catch (cause) {
-		opts?._signal?.throwIfAborted();
-		if (!isRedirect(cause)) throw cause;
-		cause.options._fromLocation = next;
-		result = {
-			type: "redirect",
-			redirect: router.resolveRedirect(cause)
-		};
-	}
-	router._serverResult = result;
-	let nextEnd = 0;
-	router.batch(() => {
-		router.stores.location.set(next);
-		router.stores.status.set("idle");
-		if (result.type === "render") {
-			router._committed = result.matches;
-			nextEnd = router._lifecycleEnd = lifecycleEnd(result.matches);
-			router.stores.setMatches(result.matches);
-			router.stores.resolvedLocation.set(next);
-		}
-	});
-	if (result.type === "render") runRouteLifecycle(router, previous, result.matches, previousEnd, nextEnd);
-	router._commitPromise?.resolve();
-	router._commitPromise = void 0;
-}
-// node_modules/@tanstack/react-router/dist/esm/utils.js
-var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
-/**
-* React.use if available (React 19+), undefined otherwise.
-*/
-var reactUse = "use" in import_react ? import_react.use : void 0;
-var useLayoutEffect = import_react.useEffect;
 // node_modules/@tanstack/router-core/dist/esm/manifest.js
 function getAssetCrossOrigin(assetCrossOrigin, kind) {
 	if (!assetCrossOrigin) return;
@@ -4866,1569 +4469,6 @@ var OpaqueReference = class {
 		this.replacement = replacement;
 	}
 };
-// node_modules/react/cjs/react-jsx-runtime.production.js
-/**
-* @license React
-* react-jsx-runtime.production.js
-*
-* Copyright (c) Meta Platforms, Inc. and affiliates.
-*
-* This source code is licensed under the MIT license found in the
-* LICENSE file in the root directory of this source tree.
-*/
-var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
-	function jsxProd(type, config, maybeKey) {
-		var key = null;
-		void 0 !== maybeKey && (key = "" + maybeKey);
-		void 0 !== config.key && (key = "" + config.key);
-		if ("key" in config) {
-			maybeKey = {};
-			for (var propName in config) "key" !== propName && (maybeKey[propName] = config[propName]);
-		} else maybeKey = config;
-		config = maybeKey.ref;
-		return {
-			$$typeof: REACT_ELEMENT_TYPE,
-			type,
-			key,
-			ref: void 0 !== config ? config : null,
-			props: maybeKey
-		};
-	}
-	exports.Fragment = Symbol.for("react.fragment");
-	exports.jsx = jsxProd;
-	exports.jsxs = jsxProd;
-}));
-// node_modules/react/jsx-runtime.js
-var require_jsx_runtime = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = require_react_jsx_runtime_production();
-}));
-// node_modules/@tanstack/react-router/dist/esm/CatchBoundary.js
-var import_jsx_runtime = require_jsx_runtime();
-var CatchBoundary = class extends import_react.Component {
-	constructor(..._args) {
-		super(..._args);
-		this.state = { error: 0 };
-		this.reset = () => {
-			this.setState({ error: 0 });
-		};
-	}
-	static getDerivedStateFromProps(props, state) {
-		const resetKey = props.getResetKey();
-		if (state.error && state.resetKey !== resetKey) return {
-			resetKey,
-			error: 0
-		};
-		return { resetKey };
-	}
-	static getDerivedStateFromError(error) {
-		return { error: [error] };
-	}
-	componentDidCatch(error, errorInfo) {
-		this.props.onCatch?.(error, errorInfo);
-	}
-	render() {
-		const error = this.state.error;
-		if (error) return import_react.createElement(this.props.errorComponent ?? ErrorComponent, {
-			error: error[0],
-			reset: this.reset
-		});
-		return this.props.children;
-	}
-};
-function ErrorComponent({ error }) {
-	const [show, setShow] = import_react.useState(false);
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		style: {
-			padding: ".5rem",
-			maxWidth: "100%"
-		},
-		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				style: {
-					display: "flex",
-					alignItems: "center",
-					gap: ".5rem"
-				},
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
-					style: { fontSize: "1rem" },
-					children: "Something went wrong!"
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					style: {
-						appearance: "none",
-						fontSize: ".6em",
-						border: "1px solid currentColor",
-						padding: ".1rem .2rem",
-						fontWeight: "bold",
-						borderRadius: ".25rem"
-					},
-					onClick: () => setShow((d) => !d),
-					children: show ? "Hide Error" : "Show Error"
-				})]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { height: ".25rem" } }),
-			show ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", {
-				style: {
-					fontSize: ".7em",
-					border: "1px solid red",
-					borderRadius: ".25rem",
-					padding: ".3rem",
-					color: "red",
-					overflow: "auto"
-				},
-				children: error?.message ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: error.message }) : null
-			}) }) : null
-		]
-	});
-}
-// node_modules/@tanstack/react-router/dist/esm/ClientOnly.js
-var getSnapshot = () => true;
-var getServerSnapshot = () => false;
-/**
-* Render the children only after the JS has loaded client-side. Use an optional
-* fallback component if the JS is not yet loaded.
-*
-* @example
-* Render a Chart component if JS loads, renders a simple FakeChart
-* component server-side or if there is no JS. The FakeChart can have only the
-* UI without the behavior or be a loading spinner or skeleton.
-*
-* ```tsx
-* return (
-*   <ClientOnly fallback={<FakeChart />}>
-*     <Chart />
-*   </ClientOnly>
-* )
-* ```
-*/
-function ClientOnly({ children, fallback = null }) {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_react.Fragment, { children: useHydrated() ? children : fallback });
-}
-/** @internal */
-function useHydrated(enabled = true) {
-	return import_react.useSyncExternalStore(subscribe, getSnapshot, enabled ? getServerSnapshot : getSnapshot);
-}
-function subscribe() {
-	return () => {};
-}
-var matchContext = import_react.createContext(void 0);
-var dummyMatchContext = import_react.createContext(void 0);
-// node_modules/@tanstack/react-router/dist/esm/routerContext.js
-var routerContext = import_react.createContext(null);
-// node_modules/@tanstack/react-router/dist/esm/useRouter.js
-/**
-* Access the current TanStack Router instance from React context.
-* Must be used within a `RouterProvider`.
-*
-* Options:
-* - `warn`: Log a warning if no router context is found (default: true).
-*
-* @returns The registered router instance.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useRouterHook
-*/
-function useRouter(opts) {
-	const value = import_react.useContext(routerContext);
-	if (!value);
-	return value;
-}
-// node_modules/@tanstack/store/dist/alien.js
-/* @__NO_SIDE_EFFECTS__ */
-function createReactiveSystem({ update, notify, unwatched }) {
-	return {
-		link,
-		unlink,
-		propagate,
-		checkDirty,
-		shallowPropagate
-	};
-	function link(dep, sub, version) {
-		const prevDep = sub.depsTail;
-		if (prevDep !== void 0 && prevDep.dep === dep) return;
-		const nextDep = prevDep !== void 0 ? prevDep.nextDep : sub.deps;
-		if (nextDep !== void 0 && nextDep.dep === dep) {
-			nextDep.version = version;
-			sub.depsTail = nextDep;
-			return;
-		}
-		const prevSub = dep.subsTail;
-		if (prevSub !== void 0 && prevSub.version === version && prevSub.sub === sub) return;
-		const newLink = sub.depsTail = dep.subsTail = {
-			version,
-			dep,
-			sub,
-			prevDep,
-			nextDep,
-			prevSub,
-			nextSub: void 0
-		};
-		if (nextDep !== void 0) nextDep.prevDep = newLink;
-		if (prevDep !== void 0) prevDep.nextDep = newLink;
-		else sub.deps = newLink;
-		if (prevSub !== void 0) prevSub.nextSub = newLink;
-		else dep.subs = newLink;
-	}
-	function unlink(link, sub = link.sub) {
-		const dep = link.dep;
-		const prevDep = link.prevDep;
-		const nextDep = link.nextDep;
-		const nextSub = link.nextSub;
-		const prevSub = link.prevSub;
-		if (nextDep !== void 0) nextDep.prevDep = prevDep;
-		else sub.depsTail = prevDep;
-		if (prevDep !== void 0) prevDep.nextDep = nextDep;
-		else sub.deps = nextDep;
-		if (nextSub !== void 0) nextSub.prevSub = prevSub;
-		else dep.subsTail = prevSub;
-		if (prevSub !== void 0) prevSub.nextSub = nextSub;
-		else if ((dep.subs = nextSub) === void 0) unwatched(dep);
-		return nextDep;
-	}
-	function propagate(link) {
-		let next = link.nextSub;
-		let stack;
-		top: do {
-			const sub = link.sub;
-			let flags = sub.flags;
-			if (!(flags & 60)) sub.flags = flags | 32;
-			else if (!(flags & 12)) flags = 0;
-			else if (!(flags & 4)) sub.flags = flags & -9 | 32;
-			else if (!(flags & 48) && isValidLink(link, sub)) {
-				sub.flags = flags | 40;
-				flags &= 1;
-			} else flags = 0;
-			if (flags & 2) notify(sub);
-			if (flags & 1) {
-				const subSubs = sub.subs;
-				if (subSubs !== void 0) {
-					const nextSub = (link = subSubs).nextSub;
-					if (nextSub !== void 0) {
-						stack = {
-							value: next,
-							prev: stack
-						};
-						next = nextSub;
-					}
-					continue;
-				}
-			}
-			if ((link = next) !== void 0) {
-				next = link.nextSub;
-				continue;
-			}
-			while (stack !== void 0) {
-				link = stack.value;
-				stack = stack.prev;
-				if (link !== void 0) {
-					next = link.nextSub;
-					continue top;
-				}
-			}
-			break;
-		} while (true);
-	}
-	function checkDirty(link, sub) {
-		let stack;
-		let checkDepth = 0;
-		let dirty = false;
-		top: do {
-			const dep = link.dep;
-			const flags = dep.flags;
-			if (sub.flags & 16) dirty = true;
-			else if ((flags & 17) === 17) {
-				if (update(dep)) {
-					const subs = dep.subs;
-					if (subs.nextSub !== void 0) shallowPropagate(subs);
-					dirty = true;
-				}
-			} else if ((flags & 33) === 33) {
-				if (link.nextSub !== void 0 || link.prevSub !== void 0) stack = {
-					value: link,
-					prev: stack
-				};
-				link = dep.deps;
-				sub = dep;
-				++checkDepth;
-				continue;
-			}
-			if (!dirty) {
-				const nextDep = link.nextDep;
-				if (nextDep !== void 0) {
-					link = nextDep;
-					continue;
-				}
-			}
-			while (checkDepth--) {
-				const firstSub = sub.subs;
-				const hasMultipleSubs = firstSub.nextSub !== void 0;
-				if (hasMultipleSubs) {
-					link = stack.value;
-					stack = stack.prev;
-				} else link = firstSub;
-				if (dirty) {
-					if (update(sub)) {
-						if (hasMultipleSubs) shallowPropagate(firstSub);
-						sub = link.sub;
-						continue;
-					}
-					dirty = false;
-				} else sub.flags &= -33;
-				sub = link.sub;
-				const nextDep = link.nextDep;
-				if (nextDep !== void 0) {
-					link = nextDep;
-					continue top;
-				}
-			}
-			return dirty;
-		} while (true);
-	}
-	function shallowPropagate(link) {
-		do {
-			const sub = link.sub;
-			const flags = sub.flags;
-			if ((flags & 48) === 32) {
-				sub.flags = flags | 16;
-				if ((flags & 6) === 2) notify(sub);
-			}
-		} while ((link = link.nextSub) !== void 0);
-	}
-	function isValidLink(checkLink, sub) {
-		let link = sub.depsTail;
-		while (link !== void 0) {
-			if (link === checkLink) return true;
-			link = link.prevDep;
-		}
-		return false;
-	}
-}
-var queuedEffects = [];
-var { link, unlink, propagate, checkDirty, shallowPropagate } = /* @__PURE__ */ createReactiveSystem({
-	update(atom) {
-		return atom._update();
-	},
-	notify(effect) {
-		queuedEffects[queuedEffectsLength++] = effect;
-		effect.flags &= -3;
-	},
-	unwatched(atom) {
-		if (atom.depsTail !== void 0) {
-			atom.depsTail = void 0;
-			atom.flags = 17;
-			purgeDeps(atom);
-		}
-	}
-});
-var queuedEffectsLength = 0;
-function purgeDeps(sub) {
-	const depsTail = sub.depsTail;
-	let dep = depsTail !== void 0 ? depsTail.nextDep : sub.deps;
-	while (dep !== void 0) dep = unlink(dep, sub);
-}
-// node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.production.js
-/**
-* @license React
-* use-sync-external-store-shim.production.js
-*
-* Copyright (c) Meta Platforms, Inc. and affiliates.
-*
-* This source code is licensed under the MIT license found in the
-* LICENSE file in the root directory of this source tree.
-*/
-var require_use_sync_external_store_shim_production = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var React = require_react();
-	function is(x, y) {
-		return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
-	}
-	var objectIs = "function" === typeof Object.is ? Object.is : is;
-	var useState = React.useState;
-	var useEffect = React.useEffect;
-	var useLayoutEffect = React.useLayoutEffect;
-	var useDebugValue = React.useDebugValue;
-	function useSyncExternalStore$2(subscribe, getSnapshot) {
-		var value = getSnapshot(), _useState = useState({ inst: {
-			value,
-			getSnapshot
-		} }), inst = _useState[0].inst, forceUpdate = _useState[1];
-		useLayoutEffect(function() {
-			inst.value = value;
-			inst.getSnapshot = getSnapshot;
-			checkIfSnapshotChanged(inst) && forceUpdate({ inst });
-		}, [
-			subscribe,
-			value,
-			getSnapshot
-		]);
-		useEffect(function() {
-			checkIfSnapshotChanged(inst) && forceUpdate({ inst });
-			return subscribe(function() {
-				checkIfSnapshotChanged(inst) && forceUpdate({ inst });
-			});
-		}, [subscribe]);
-		useDebugValue(value);
-		return value;
-	}
-	function checkIfSnapshotChanged(inst) {
-		var latestGetSnapshot = inst.getSnapshot;
-		inst = inst.value;
-		try {
-			var nextValue = latestGetSnapshot();
-			return !objectIs(inst, nextValue);
-		} catch (error) {
-			return !0;
-		}
-	}
-	function useSyncExternalStore$1(subscribe, getSnapshot) {
-		return getSnapshot();
-	}
-	var shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
-	exports.useSyncExternalStore = void 0 !== React.useSyncExternalStore ? React.useSyncExternalStore : shim;
-}));
-// node_modules/use-sync-external-store/shim/index.js
-var require_shim = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = require_use_sync_external_store_shim_production();
-}));
-// node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.production.js
-/**
-* @license React
-* use-sync-external-store-shim/with-selector.production.js
-*
-* Copyright (c) Meta Platforms, Inc. and affiliates.
-*
-* This source code is licensed under the MIT license found in the
-* LICENSE file in the root directory of this source tree.
-*/
-var require_with_selector_production = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var React = require_react();
-	var shim = require_shim();
-	function is(x, y) {
-		return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
-	}
-	var objectIs = "function" === typeof Object.is ? Object.is : is;
-	var useSyncExternalStore = shim.useSyncExternalStore;
-	var useRef = React.useRef;
-	var useEffect = React.useEffect;
-	var useMemo = React.useMemo;
-	var useDebugValue = React.useDebugValue;
-	exports.useSyncExternalStoreWithSelector = function(subscribe, getSnapshot, getServerSnapshot, selector, isEqual) {
-		var instRef = useRef(null);
-		if (null === instRef.current) {
-			var inst = {
-				hasValue: !1,
-				value: null
-			};
-			instRef.current = inst;
-		} else inst = instRef.current;
-		instRef = useMemo(function() {
-			function memoizedSelector(nextSnapshot) {
-				if (!hasMemo) {
-					hasMemo = !0;
-					memoizedSnapshot = nextSnapshot;
-					nextSnapshot = selector(nextSnapshot);
-					if (void 0 !== isEqual && inst.hasValue) {
-						var currentSelection = inst.value;
-						if (isEqual(currentSelection, nextSnapshot)) return memoizedSelection = currentSelection;
-					}
-					return memoizedSelection = nextSnapshot;
-				}
-				currentSelection = memoizedSelection;
-				if (objectIs(memoizedSnapshot, nextSnapshot)) return currentSelection;
-				var nextSelection = selector(nextSnapshot);
-				if (void 0 !== isEqual && isEqual(currentSelection, nextSelection)) return memoizedSnapshot = nextSnapshot, currentSelection;
-				memoizedSnapshot = nextSnapshot;
-				return memoizedSelection = nextSelection;
-			}
-			var hasMemo = !1, memoizedSnapshot, memoizedSelection, maybeGetServerSnapshot = void 0 === getServerSnapshot ? null : getServerSnapshot;
-			return [function() {
-				return memoizedSelector(getSnapshot());
-			}, null === maybeGetServerSnapshot ? void 0 : function() {
-				return memoizedSelector(maybeGetServerSnapshot());
-			}];
-		}, [
-			getSnapshot,
-			getServerSnapshot,
-			selector,
-			isEqual
-		]);
-		var value = useSyncExternalStore(subscribe, instRef[0], instRef[1]);
-		useEffect(function() {
-			inst.hasValue = !0;
-			inst.value = value;
-		}, [value]);
-		useDebugValue(value);
-		return value;
-	};
-}));
-(/* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = require_with_selector_production();
-})))();
-/**
-* Read and select the nearest or targeted route match.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useMatchHook
-*/
-function useMatch(opts) {
-	const router = useRouter();
-	const nearestRouteId = import_react.useContext(opts.from ? dummyMatchContext : matchContext);
-	const routeId = opts.from ?? nearestRouteId;
-	const matchStore = router.stores.getMatchStore(routeId);
-	{
-		const match = matchStore.get();
-		if (!match) {
-			if (opts.shouldThrow ?? true) invariant();
-			return;
-		}
-		return opts.select ? opts.select(match) : match;
-	}
-}
-// node_modules/@tanstack/react-router/dist/esm/useLoaderData.js
-/**
-* Read and select the current route's loader data with type‑safety.
-*
-* Options:
-* - `from`/`strict`: Choose which route's data to read and strictness
-* - `select`: Map the loader data to a derived value
-* - `structuralSharing`: Enable structural sharing for stable references
-*
-* @returns The loader data (or selected value) for the matched route.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useLoaderDataHook
-*/
-function useLoaderData(opts) {
-	return useMatch({
-		from: opts.from,
-		strict: opts.strict,
-		structuralSharing: opts.structuralSharing,
-		select: (match) => {
-			return opts.select ? opts.select(match.loaderData) : match.loaderData;
-		}
-	});
-}
-// node_modules/@tanstack/react-router/dist/esm/useLoaderDeps.js
-/**
-* Read and select the current route's loader dependencies object.
-*
-* Options:
-* - `from`: Choose which route's loader deps to read
-* - `select`: Map the deps to a derived value
-* - `structuralSharing`: Enable structural sharing for stable references
-*
-* @returns The loader deps (or selected value) for the matched route.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useLoaderDepsHook
-*/
-function useLoaderDeps(opts) {
-	const { select, ...rest } = opts;
-	return useMatch({
-		...rest,
-		select: (match) => {
-			return select ? select(match.loaderDeps) : match.loaderDeps;
-		}
-	});
-}
-// node_modules/@tanstack/react-router/dist/esm/useParams.js
-/**
-* Access the current route's path parameters with type-safety.
-*
-* Options:
-* - `from`/`strict`: Specify the matched route and whether to enforce strict typing
-* - `select`: Project the params object to a derived value for memoized renders
-* - `structuralSharing`: Enable structural sharing for stable references
-* - `shouldThrow`: Throw if the route is not found in strict contexts
-*
-* @returns The params object (or selected value) for the matched route.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useParamsHook
-*/
-function useParams(opts) {
-	return useMatch({
-		from: opts.from,
-		shouldThrow: opts.shouldThrow,
-		structuralSharing: opts.structuralSharing,
-		strict: opts.strict,
-		select: (match) => {
-			const params = opts.strict === false ? match.params : match._strictParams;
-			return opts.select ? opts.select(params) : params;
-		}
-	});
-}
-// node_modules/@tanstack/react-router/dist/esm/useSearch.js
-/**
-* Read and select the current route's search parameters with type-safety.
-*
-* Options:
-* - `from`/`strict`: Control which route's search is read and how strictly it's typed
-* - `select`: Map the search object to a derived value for render optimization
-* - `structuralSharing`: Enable structural sharing for stable references
-* - `shouldThrow`: Throw when the route is not found (strict contexts)
-*
-* @returns The search object (or selected value) for the matched route.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useSearchHook
-*/
-function useSearch(opts) {
-	return useMatch({
-		from: opts.from,
-		strict: opts.strict,
-		shouldThrow: opts.shouldThrow,
-		structuralSharing: opts.structuralSharing,
-		select: (match) => {
-			return opts.select ? opts.select(match.search) : match.search;
-		}
-	});
-}
-// node_modules/@tanstack/react-router/dist/esm/useNavigate.js
-/**
-* Imperative navigation hook.
-*
-* Returns a stable `navigate(options)` function to change the current location
-* programmatically. Prefer the `Link` component for user-initiated navigation,
-* and use this hook from effects, callbacks, or handlers where imperative
-* navigation is required.
-*
-* Options:
-* - `from`: Optional route base used to resolve relative `to` paths.
-*
-* @returns A function that accepts `NavigateOptions`.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useNavigateHook
-*/
-function useNavigate(_defaultOpts) {
-	const router = useRouter();
-	return import_react.useCallback((options) => {
-		return router.navigate({
-			...options,
-			from: options.from ?? _defaultOpts?.from
-		});
-	}, [_defaultOpts?.from, router]);
-}
-/**
-* Component that triggers a navigation when rendered. Navigation executes
-* in an effect after mount/update.
-*
-* Props are the same as `NavigateOptions` used by `navigate()`.
-*
-* @returns null
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/navigateComponent
-*/
-function Navigate(props) {
-	const router = useRouter();
-	const navigate = useNavigate();
-	const previousPropsRef = import_react.useRef(null);
-	useLayoutEffect(() => {
-		if (previousPropsRef.current !== props) {
-			navigate(props);
-			previousPropsRef.current = props;
-		}
-	}, [
-		router,
-		props,
-		navigate
-	]);
-	return null;
-}
-// node_modules/@tanstack/react-router/dist/esm/useRouteContext.js
-/**
-* Read and select the current route's context with type-safety.
-*
-* Options:
-* - `from`/`strict`: Choose which route's context to read and strictness
-* - `select`: Map the route context to a derived value
-* - `structuralSharing`: Enable structural sharing for stable references
-*
-* @returns The route context (or selected value) for the matched route.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useRouteContextHook
-*/
-function useRouteContext(opts) {
-	return useMatch({
-		...opts,
-		select: (match) => opts.select ? opts.select(match.context) : match.context
-	});
-}
-function resolveExternalLink(to, protocolAllowlist) {
-	const scheme = typeof to === "string" && getUrlScheme(to);
-	if (!scheme) return;
-	if (!protocolAllowlist.has(scheme)) return null;
-	return to;
-}
-function resolveIsActive(location, next, activeOptions, basepath) {
-	const currentPath = removeTrailingSlash(location.pathname, basepath);
-	const nextPath = removeTrailingSlash(next.pathname, basepath);
-	if (activeOptions?.exact ? currentPath !== nextPath : !(currentPath.startsWith(nextPath) && (currentPath.length === nextPath.length || currentPath[nextPath.length] === "/"))) return false;
-	if (activeOptions?.includeSearch ?? true) {
-		if (!deepEqual(location.search, next.search, !activeOptions?.exact, activeOptions?.explicitUndefined)) return false;
-	}
-	return !activeOptions?.includeHash || location.hash === next.hash;
-}
-function useLinkProps(options, forwardedRef, host) {
-	return getServerLinkProps(useRouter(), options, forwardedRef, host);
-}
-var STATIC_EMPTY_OBJECT = {};
-var STATIC_ACTIVE_OBJECT = { className: "active" };
-var ROUTER_OPTION_KEYS = /* @__PURE__ */ new Set([
-	"to",
-	"params",
-	"search",
-	"hash",
-	"state",
-	"mask",
-	"from",
-	"unsafeRelative",
-	"reloadDocument",
-	"preload",
-	"preloadDelay",
-	"hashScrollIntoView",
-	"replace",
-	"startTransition",
-	"resetScroll",
-	"viewTransition",
-	"ignoreBlocker",
-	"activeProps",
-	"inactiveProps",
-	"activeOptions",
-	"_asChild"
-]);
-function collectElementProps(options, host) {
-	const props = {};
-	for (const key in options) {
-		if (ROUTER_OPTION_KEYS.has(key) || key === "type" && host !== void 0 || key === "disabled" && host === "a") continue;
-		props[key] = options[key];
-	}
-	return props;
-}
-function applyLinkState(props, options, isActive, href, linkDisabled, host) {
-	const { activeProps, inactiveProps, className, style, target } = options;
-	const stateProps = functionalUpdate(isActive ? activeProps : inactiveProps, {}) ?? (isActive ? STATIC_ACTIVE_OBJECT : STATIC_EMPTY_OBJECT);
-	Object.assign(props, stateProps);
-	props.href = href;
-	if (host !== "a") props.disabled = linkDisabled;
-	props.target = target;
-	const stateStyle = stateProps.style;
-	if (style || stateStyle) props.style = style && stateStyle ? {
-		...style,
-		...stateStyle
-	} : style || stateStyle;
-	const stateClassName = stateProps.className;
-	if (className || stateClassName) props.className = className ? stateClassName ? `${className} ${stateClassName}` : className : stateClassName;
-	if (linkDisabled) {
-		props.role = "link";
-		props["aria-disabled"] = true;
-	}
-	if (isActive) {
-		props["data-status"] = "active";
-		props["aria-current"] = "page";
-	}
-	return props;
-}
-function getServerLinkProps(router, options, forwardedRef, host) {
-	const { to, disabled, activeOptions } = options;
-	const directExternalLink = resolveExternalLink(to, router.protocolAllowlist);
-	const next = directExternalLink === void 0 ? router.buildLocation(options) : void 0;
-	const hrefOption = next ? getHrefOption(next, router, disabled) : directExternalLink ?? void 0;
-	const linkDisabled = disabled || !hrefOption;
-	const externalLink = directExternalLink ?? (hrefOption && getUrlScheme(hrefOption) ? hrefOption : void 0);
-	const props = collectElementProps(options, host);
-	props.ref = forwardedRef;
-	if (externalLink) {
-		props.href = externalLink;
-		return props;
-	}
-	return applyLinkState(props, options, !!next && !(!disabled && !hrefOption) && !activeOptions?.includeHash && resolveIsActive(router.stores.location.get(), next, activeOptions, router.basepath), hrefOption, linkDisabled, host);
-}
-function getHrefOption(next, router, disabled) {
-	if (disabled) return;
-	const location = next.maskedLocation ?? next;
-	const href = location.external ? location.publicHref : router.history.createHref(location.publicHref) || "/";
-	if ((location.external || href !== location.publicHref) && isDangerousProtocol(href, router.protocolAllowlist)) return;
-	return href;
-}
-/**
-* A strongly-typed anchor component for declarative navigation.
-* Handles path, search, hash and state updates with optional route preloading
-* and active-state styling.
-*
-* Props:
-* - `preload`: Controls route preloading (eg. 'intent', 'render', 'viewport', true/false)
-* - `preloadDelay`: Delay in ms before preloading on focus, hover, or viewport entry
-* - `activeProps`/`inactiveProps`: Additional props merged when link is active/inactive
-* - `resetScroll`/`hashScrollIntoView`: Control scroll behavior on navigation
-* - `viewTransition`/`startTransition`: Use View Transitions/React transitions for navigation
-* - `ignoreBlocker`: Bypass registered blockers
-*
-* @returns An anchor-like element that navigates without full page reloads.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/linkComponent
-*/
-var Link = import_react.memo(import_react.forwardRef((props, ref) => {
-	const host = props._asChild || "a";
-	const linkProps = useLinkProps(props, ref, host);
-	const children = typeof props.children === "function" ? props.children({ isActive: linkProps["data-status"] === "active" }) : props.children;
-	return import_react.createElement(host, linkProps, children);
-}), areLinkPropsEqual);
-function areLinkPropsEqual(prev, next) {
-	let extraKeys = 0;
-	for (const key in next) {
-		extraKeys++;
-		if (prev[key] === next[key]) continue;
-		if (!ROUTER_OPTION_KEYS.has(key) || !deepEqual(prev[key], next[key], false, true)) return false;
-	}
-	for (const _key in prev) extraKeys--;
-	return extraKeys === 0;
-}
-// node_modules/@tanstack/react-router/dist/esm/route.js
-var Route = class extends BaseRoute {
-	/**
-	* @deprecated Use the `createRoute` function instead.
-	*/
-	constructor(options) {
-		super(options);
-		this.useMatch = (opts) => {
-			return useMatch({
-				...opts,
-				from: this.id
-			});
-		};
-		this.useRouteContext = (opts) => {
-			return useRouteContext({
-				...opts,
-				from: this.id
-			});
-		};
-		this.useSearch = (opts) => {
-			return useSearch({
-				...opts,
-				from: this.id
-			});
-		};
-		this.useParams = (opts) => {
-			return useParams({
-				...opts,
-				from: this.id
-			});
-		};
-		this.useLoaderDeps = (opts) => {
-			return useLoaderDeps({
-				...opts,
-				from: this.id
-			});
-		};
-		this.useLoaderData = (opts) => {
-			return useLoaderData({
-				...opts,
-				from: this.id
-			});
-		};
-		this.useNavigate = () => {
-			return useNavigate({ from: this.fullPath });
-		};
-		this.Link = import_react.forwardRef((props, ref) => {
-			return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
-				ref,
-				from: this.fullPath,
-				...props
-			});
-		});
-	}
-};
-/**
-* Creates a non-root Route instance for code-based routing.
-*
-* Use this to define a route that will be composed into a route tree
-* (typically via a parent route's `addChildren`). If you're using file-based
-* routing, prefer `createFileRoute`.
-*
-* @param options Route options (path, component, loader, context, etc.).
-* @returns A Route instance to be attached to the route tree.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/createRouteFunction
-*/
-function createRoute(options) {
-	return new Route(options);
-}
-var RootRoute = class extends BaseRootRoute {
-	/**
-	* @deprecated `RootRoute` is now an internal implementation detail. Use `createRootRoute()` instead.
-	*/
-	constructor(options) {
-		super(options);
-		this.useMatch = (opts) => {
-			return useMatch({
-				...opts,
-				from: this.id
-			});
-		};
-		this.useRouteContext = (opts) => {
-			return useRouteContext({
-				...opts,
-				from: this.id
-			});
-		};
-		this.useSearch = (opts) => {
-			return useSearch({
-				...opts,
-				from: this.id
-			});
-		};
-		this.useParams = (opts) => {
-			return useParams({
-				...opts,
-				from: this.id
-			});
-		};
-		this.useLoaderDeps = (opts) => {
-			return useLoaderDeps({
-				...opts,
-				from: this.id
-			});
-		};
-		this.useLoaderData = (opts) => {
-			return useLoaderData({
-				...opts,
-				from: this.id
-			});
-		};
-		this.useNavigate = () => {
-			return useNavigate({ from: this.fullPath });
-		};
-		this.Link = import_react.forwardRef((props, ref) => {
-			return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
-				ref,
-				from: this.fullPath,
-				...props
-			});
-		});
-	}
-};
-/**
-* Creates a root Route instance used to build your route tree.
-*
-* Typically paired with `createRouter({ routeTree })`. If you need to require
-* a typed router context, use `createRootRouteWithContext` instead.
-*
-* @param options Root route options (component, error, pending, etc.).
-* @returns A root route instance.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/createRootRouteFunction
-*/
-function createRootRoute(options) {
-	return new RootRoute(options);
-}
-// node_modules/@tanstack/react-router/dist/esm/fileRoute.js
-/**
-* Creates a file-based Route factory for a given path.
-*
-* Used by TanStack Router's file-based routing to associate a file with a
-* route. The returned function accepts standard route options. In normal usage
-* the `path` string is inserted and maintained by the `tsr` generator.
-*
-* @param path File path literal for the route (usually auto-generated).
-* @returns A function that accepts Route options and returns a Route instance.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/createFileRouteFunction
-*/
-function createFileRoute(path) {
-	return (options) => {
-		const route = createRoute(options);
-		route.isRoot = false;
-		return route;
-	};
-}
-// node_modules/@tanstack/react-router/dist/esm/lazyRouteComponent.js
-/**
-* Wrap a dynamic import to create a route component that supports
-* `.preload()` and friendly reload-on-module-missing behavior.
-*
-* @param importer Function returning a module promise
-* @param exportName Named export to use (default: `default`)
-* @returns A lazy route component compatible with TanStack Router
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/lazyRouteComponentFunction
-*/
-function lazyRouteComponent(importer, exportName) {
-	let loadPromise;
-	let comp;
-	let error;
-	const load = () => {
-		if (!loadPromise) {
-			error = void 0;
-			loadPromise = importer().then((res) => {
-				comp = res[exportName ?? "default"];
-			}).catch((err) => {
-				loadPromise = void 0;
-				error = err;
-			});
-		}
-		return loadPromise;
-	};
-	const lazyComp = function Lazy(props) {
-		if (error) {
-			if (isModuleNotFoundError(error) && false);
-			throw error;
-		}
-		if (!comp) {
-			if (reactUse) reactUse(load());
-			else throw load();
-		}
-		return import_react.createElement(comp, props);
-	};
-	lazyComp.preload = load;
-	return lazyComp;
-}
-// node_modules/@tanstack/react-router/dist/esm/Transitioner.js
-function settleOwner(owner, rendered) {
-	const settle = owner[1];
-	owner.length = 0;
-	settle?.(rendered);
-}
-// node_modules/@tanstack/react-router/dist/esm/not-found.js
-function CatchNotFound(props) {
-	const router = useRouter();
-	{
-		const resetKey = `not-found-${router.stores.location.get().pathname}-${router.stores.status.get()}`;
-		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CatchBoundary, {
-			getResetKey: () => resetKey,
-			onCatch: (error, errorInfo) => {
-				if (isNotFound(error)) props.onCatch?.(error, errorInfo);
-				else throw error;
-			},
-			errorComponent: ({ error }) => {
-				if (isNotFound(error)) return props.fallback?.(error);
-				else throw error;
-			},
-			children: props.children
-		});
-	}
-}
-function DefaultGlobalNotFound() {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Not Found" });
-}
-// node_modules/@tanstack/react-router/dist/esm/renderRouteNotFound.js
-/**
-* Renders a not found component for a route when no matching route is found.
-*
-* @param router - The router instance containing the route configuration
-* @param route - The route that triggered the not found state
-* @param data - Additional data to pass to the not found component
-* @returns The rendered not found component or a default fallback component
-*/
-function renderRouteNotFound(router, route, data) {
-	if (!route.options.notFoundComponent) {
-		if (router.options.defaultNotFoundComponent) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(router.options.defaultNotFoundComponent, { ...data });
-		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DefaultGlobalNotFound, {});
-	}
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(route.options.notFoundComponent, { ...data });
-}
-// node_modules/@tanstack/react-router/dist/esm/ScriptOnce.js
-/**
-* Server-only helper to emit a script tag exactly once during SSR.
-*/
-function ScriptOnce({ children }) {
-	const router = useRouter();
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("script", {
-		nonce: router.options.ssr?.nonce,
-		dangerouslySetInnerHTML: { __html: children + ";document.currentScript.remove()" }
-	});
-}
-// node_modules/@tanstack/router-core/dist/esm/scroll-restoration-inline.js
-var scroll_restoration_inline_default = "function(a,f){let l;try{l=JSON.parse(sessionStorage.getItem(a)||\"{}\")}catch{return}const n=l?.[f||history.state?.__TSR_key];let c=!1;for(const t in n){const e=n[t],o=e?.scrollX,s=e?.scrollY;if(Number.isFinite(o)&&Number.isFinite(s)){if(t===\"window\")scrollTo(o,s),c=!0;else if(t)try{const r=document.querySelector(t);r&&(r.scrollLeft=o,r.scrollTop=s)}catch{}}}if(c)return;const i=location.hash.slice(1);if(i){const t=history.state?.__hashScrollIntoViewOptions??!0;if(t){const e=document.getElementById(i);e&&e.scrollIntoView(t)}return}scrollTo(0,0)}";
-// node_modules/@tanstack/router-core/dist/esm/scroll-restoration-script/server.js
-var defaultInlineScrollRestorationScript = `(${scroll_restoration_inline_default})(${escapeHtml(JSON.stringify(storageKey))})`;
-function getScrollRestorationScript(key) {
-	if (key === void 0) return defaultInlineScrollRestorationScript;
-	return `(${scroll_restoration_inline_default})(${escapeHtml(JSON.stringify(storageKey))},${escapeHtml(JSON.stringify(key))})`;
-}
-function getScrollRestorationScriptForRouter(router) {
-	if (typeof router.options.scrollRestoration === "function" && !router.options.scrollRestoration({ location: router.latestLocation })) return null;
-	const getKey = router.options.getScrollRestorationKey;
-	if (!getKey) return defaultInlineScrollRestorationScript;
-	const location = router.latestLocation;
-	const userKey = getKey(location);
-	if (userKey === defaultGetScrollRestorationKey(location)) return defaultInlineScrollRestorationScript;
-	return getScrollRestorationScript(userKey);
-}
-// node_modules/@tanstack/react-router/dist/esm/scroll-restoration.js
-function ScrollRestoration() {
-	const script = getScrollRestorationScriptForRouter(useRouter());
-	if (!script) return null;
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ScriptOnce, { children: script });
-}
-// node_modules/@tanstack/react-router/dist/esm/Match.js
-function renderPending(router, route) {
-	const PendingComponent = route?.options.pendingComponent ?? router.options.defaultPendingComponent;
-	if (!PendingComponent) return null;
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PendingComponent, {});
-}
-var canWrapInSuspense = (router, route, ssr) => !route.isRoot || route.options.shellComponent || route.options.wrapInSuspense || ssr === false || ssr === "data-only" || false;
-var Match = import_react.memo(function MatchImpl({ routeId }) {
-	const router = useRouter();
-	return matchView(router, router.stores.byRoute.get(routeId).get());
-});
-function matchView(router, match) {
-	const route = router.routesById[match.routeId];
-	const pendingElement = renderPending(router, route);
-	const routeErrorComponent = route.options.errorComponent ?? router.options.defaultErrorComponent;
-	const routeOnCatch = route.options.onCatch ?? router.options.defaultOnCatch;
-	const routeNotFoundComponent = route.isRoot ? route.options.notFoundComponent ?? router.options.notFoundRoute?.options.component : route.options.notFoundComponent;
-	const resolvedNoSsr = match.ssr === false || match.ssr === "data-only";
-	const wrapInSuspense = canWrapInSuspense(router, route, match.ssr) && (route.options.wrapInSuspense ?? pendingElement ?? (route.options.errorComponent?.preload || resolvedNoSsr));
-	let content = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MatchInner, { match });
-	if (resolvedNoSsr) content = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ClientOnly, {
-		fallback: pendingElement,
-		children: content
-	});
-	if (routeNotFoundComponent) content = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CatchNotFound, {
-		fallback: (error) => {
-			error.routeId ??= match.routeId;
-			if (error.routeId !== match.routeId) throw error;
-			return import_react.createElement(routeNotFoundComponent, error);
-		},
-		children: content
-	});
-	if (routeErrorComponent) content = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CatchBoundary, {
-		getResetKey: () => match,
-		errorComponent: routeErrorComponent,
-		onCatch: (error, errorInfo) => {
-			if (isNotFound(error)) {
-				error.routeId ??= match.routeId;
-				throw error;
-			}
-			routeOnCatch?.(error, errorInfo);
-		},
-		children: content
-	});
-	if (wrapInSuspense) content = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_react.Suspense, {
-		fallback: pendingElement,
-		children: content
-	});
-	const scrollRestoration = route.parentRoute?.id === "__root__" && router.options.scrollRestoration ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ScrollRestoration, {}) : null;
-	const ShellComponent = route.isRoot && route.options.shellComponent;
-	return ShellComponent ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(matchContext.Provider, {
-		value: match.routeId,
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(ShellComponent, { children: [content, scrollRestoration] })
-	}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(matchContext.Provider, {
-		value: match.routeId,
-		children: [content, scrollRestoration]
-	});
-}
-var MatchInner = import_react.memo(function MatchInnerImpl({ match }) {
-	const router = useRouter();
-	const routeId = match.routeId;
-	const route = router.routesById[routeId];
-	const key = import_react.useMemo(() => {
-		const remountDeps = (route.options.remountDeps ?? router.options.defaultRemountDeps)?.({
-			routeId,
-			loaderDeps: match.loaderDeps,
-			params: match._strictParams,
-			search: match._strictSearch
-		});
-		return remountDeps ? JSON.stringify(remountDeps) : void 0;
-	}, [
-		routeId,
-		match.loaderDeps,
-		match._strictParams,
-		match._strictSearch,
-		route.options.remountDeps,
-		router.options.defaultRemountDeps
-	]);
-	const out = import_react.useMemo(() => {
-		const Comp = route.options.component ?? router.options.defaultComponent;
-		return Comp ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Comp, {}, key) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Outlet, {});
-	}, [
-		key,
-		route.options.component,
-		router.options.defaultComponent
-	]);
-	if (match.status === "pending") {
-		if (router.ssr && !canWrapInSuspense(router, route, match.ssr)) return out;
-		if (router._tx) throw router._tx[5];
-		return renderPending(router, route);
-	}
-	if (match.status === "notFound") return renderRouteNotFound(router, route, match.error);
-	if (match.status === "error") {
-		const RouteErrorComponent = (route.options.errorComponent ?? router.options.defaultErrorComponent) || ErrorComponent;
-		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RouteErrorComponent, {
-			error: match.error,
-			reset: void 0,
-			info: { componentStack: "" }
-		});
-	}
-	return out;
-});
-/**
-* Render the next child match in the route tree. Typically used inside
-* a route component to render nested routes.
-*
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/outletComponent
-*/
-var Outlet = import_react.memo(function OutletImpl() {
-	const router = useRouter();
-	const routeId = import_react.useContext(matchContext);
-	let parentGlobalNotFound;
-	let parentNotFoundError;
-	let childRouteId;
-	{
-		const matches = router.stores.matches.get();
-		const parentIndex = matches.findIndex((match) => match.routeId === routeId);
-		const parentMatch = matches[parentIndex];
-		parentGlobalNotFound = !!parentMatch._notFound;
-		parentNotFoundError = parentMatch.error;
-		childRouteId = matches[parentIndex + 1]?.routeId;
-	}
-	if (parentGlobalNotFound) return renderRouteNotFound(router, router.routesById[routeId], parentNotFoundError);
-	if (!childRouteId) return null;
-	const nextMatch = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Match, { routeId: childRouteId });
-	if (routeId === "__root__") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_react.Suspense, {
-		fallback: renderPending(router),
-		children: nextMatch
-	});
-	return nextMatch;
-});
-// node_modules/@tanstack/react-router/dist/esm/Matches.js
-/**
-* Internal component that renders the router's active match tree with
-* suspense, error, and not-found boundaries. Rendered by `RouterProvider`.
-*/
-function Matches() {
-	const router = useRouter();
-	renderPending(router, router.routesById[rootRouteId]);
-	const inner = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [false, /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MatchesInner, {})] });
-	return router.options.InnerWrap ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(router.options.InnerWrap, { children: inner }) : inner;
-}
-function MatchesInner() {
-	const router = useRouter();
-	const acknowledgement = router._rendered;
-	const matches = router.stores.matches.get();
-	const match = matches[0];
-	const routeId = match?.routeId;
-	useLayoutEffect(() => {
-		if (acknowledgement[0] === matches) settleOwner(acknowledgement, true);
-	}, [acknowledgement, matches]);
-	const matchComponent = routeId ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Match, { routeId }) : null;
-	return router.options.disableGlobalCatchBoundary ? matchComponent : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CatchBoundary, {
-		getResetKey: () => match,
-		onCatch: void 0,
-		children: matchComponent
-	});
-}
-// node_modules/@tanstack/react-router/dist/esm/routerStores.js
-var getStoreFactory = (opts) => {
-	return {
-		createMutableStore: createNonReactiveMutableStore,
-		createReadonlyStore: createNonReactiveReadonlyStore,
-		batch: (fn) => fn()
-	};
-};
-// node_modules/@tanstack/react-router/dist/esm/router.js
-/**
-* Creates a new Router instance for React.
-*
-* Pass the returned router to `RouterProvider` to enable routing.
-* Notable options: `routeTree` (your route definitions) and `context`
-* (required if the root route was created with `createRootRouteWithContext`).
-*
-* @param options Router options used to configure the router.
-* @returns A Router instance to be provided to `RouterProvider`.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/createRouterFunction
-*/
-var createRouter = (options) => {
-	return new Router(options);
-};
-var Router = class extends RouterCore {
-	constructor(options) {
-		super(options, getStoreFactory);
-	}
-};
-// node_modules/@tanstack/react-router/dist/esm/RouterProvider.js
-/**
-* Low-level provider that places the router into React context and optionally
-* updates router options from props. Most apps should use `RouterProvider`.
-*/
-function RouterContextProvider({ router, children, ...rest }) {
-	if (hasKeys(rest)) router.update({
-		...router.options,
-		...rest,
-		context: {
-			...router.options.context,
-			...rest.context
-		}
-	});
-	const provider = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(routerContext.Provider, {
-		value: router,
-		children
-	});
-	if (router.options.Wrap) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(router.options.Wrap, { children: provider });
-	return provider;
-}
-/**
-* Renders the current match presentation and provides the router to the React
-* tree via context.
-*
-* Accepts mutable router options via props. Configure initialization-only
-* options with `createRouter`.
-*
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/createRouterFunction
-*/
-function RouterProvider({ router, ...rest }) {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RouterContextProvider, {
-		router,
-		...rest,
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Matches, {})
-	});
-}
-// node_modules/@tanstack/react-router/dist/esm/Asset.js
-var noopScriptHandler = () => {};
-function setScriptAttrs(script, attrs) {
-	if (!attrs) return;
-	for (const [key, value] of Object.entries(attrs)) if (key !== "suppressHydrationWarning" && value !== void 0 && value !== false) script.setAttribute(key, typeof value === "boolean" ? "" : String(value));
-}
-function Asset(asset) {
-	const { attrs, children, nonce, preventScriptHoist } = asset;
-	const innerHTML = import_react.useMemo(() => children === void 0 ? void 0 : { __html: children }, [children]);
-	switch (asset.tag) {
-		case "title": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("title", {
-			...attrs,
-			suppressHydrationWarning: true,
-			children
-		});
-		case "meta": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("meta", {
-			...attrs,
-			suppressHydrationWarning: true
-		});
-		case "link": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("link", {
-			...attrs,
-			precedence: attrs?.precedence ?? (attrs?.rel === "stylesheet" ? "default" : void 0),
-			nonce,
-			suppressHydrationWarning: true
-		});
-		case "style":
-			if (asset.inlineCss && false);
-			return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("style", {
-				...attrs,
-				dangerouslySetInnerHTML: innerHTML,
-				nonce
-			});
-		case "script": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Script, {
-			attrs,
-			preventScriptHoist,
-			children
-		});
-		default: return null;
-	}
-}
-function Script({ attrs, children, preventScriptHoist }) {
-	useRouter();
-	useHydrated();
-	const innerHTML = import_react.useMemo(() => children === void 0 ? void 0 : { __html: children }, [children]);
-	const dataScript = typeof attrs?.type === "string" && attrs.type !== "" && attrs.type !== "text/javascript" && attrs.type !== "module";
-	import_react.useEffect(() => {
-		if (dataScript) return;
-		if (attrs?.src) {
-			const link = document.createElement("a");
-			link.href = attrs.src;
-			const normSrc = link.href;
-			for (const el of document.scripts) if (el.src === normSrc) return;
-			const script = document.createElement("script");
-			setScriptAttrs(script, attrs);
-			document.head.appendChild(script);
-			return () => script.remove();
-		}
-		if (typeof children === "string") {
-			const typeAttr = typeof attrs?.type === "string" ? attrs.type : "text/javascript";
-			const nonceAttr = typeof attrs?.nonce === "string" ? attrs.nonce : void 0;
-			for (const el of document.scripts) {
-				if (el.hasAttribute("src")) continue;
-				const sType = el.getAttribute("type") ?? "text/javascript";
-				const sNonce = el.getAttribute("nonce") ?? void 0;
-				if (el.textContent === children && sType === typeAttr && sNonce === nonceAttr) return;
-			}
-			const script = document.createElement("script");
-			script.textContent = children;
-			setScriptAttrs(script, attrs);
-			document.head.appendChild(script);
-			return () => script.remove();
-		}
-	}, [
-		attrs,
-		children,
-		dataScript
-	]);
-	if (attrs?.src) {
-		if (!preventScriptHoist) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("script", {
-			...attrs,
-			suppressHydrationWarning: true
-		});
-		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("script", {
-			...attrs,
-			onLoad: noopScriptHandler,
-			suppressHydrationWarning: true
-		});
-	}
-	if (typeof children === "string") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("script", {
-		...attrs,
-		dangerouslySetInnerHTML: innerHTML,
-		suppressHydrationWarning: true
-	});
-	return null;
-}
-// node_modules/@tanstack/react-router/dist/esm/headContentUtils.js
-function buildTagsFromMatches(router, nonce, matches, assetCrossOrigin) {
-	matches = _getAssetMatches(matches);
-	const routeMeta = matches.map((match) => match.meta).filter((meta) => meta !== void 0);
-	const resultMeta = [];
-	const metaByAttribute = {};
-	let title;
-	for (let i = routeMeta.length - 1; i >= 0; i--) {
-		const metas = routeMeta[i];
-		for (let j = metas.length - 1; j >= 0; j--) {
-			const m = metas[j];
-			if (!m) continue;
-			if (m.title) {
-				if (!title) title = {
-					tag: "title",
-					children: m.title
-				};
-			} else if ("script:ld+json" in m) try {
-				const json = JSON.stringify(m["script:ld+json"]);
-				resultMeta.push({
-					tag: "script",
-					attrs: { type: "application/ld+json" },
-					children: escapeHtml(json)
-				});
-			} catch {}
-			else {
-				const attribute = m.name ?? m.property;
-				if (attribute) {
-					if (metaByAttribute[attribute]) continue;
-					else metaByAttribute[attribute] = true;
-				}
-				resultMeta.push({
-					tag: "meta",
-					attrs: {
-						...m,
-						nonce
-					}
-				});
-			}
-		}
-	}
-	if (title) resultMeta.push(title);
-	if (nonce) resultMeta.push({
-		tag: "meta",
-		attrs: {
-			property: "csp-nonce",
-			content: nonce
-		}
-	});
-	resultMeta.reverse();
-	const constructedLinks = matches.flatMap((match) => match.links ?? []).filter((link) => link !== void 0).map((link) => ({
-		tag: "link",
-		attrs: {
-			...link,
-			nonce
-		}
-	}));
-	const manifest = router.ssr?.manifest;
-	const manifestCssTags = [];
-	if (manifest) {
-		matches.forEach((match) => {
-			(manifest.routes[match.routeId]?.css)?.forEach((link) => {
-				const resolvedLink = resolveManifestCssLink(link);
-				manifestCssTags.push({
-					tag: "link",
-					attrs: {
-						rel: "stylesheet",
-						...resolvedLink,
-						crossOrigin: getAssetCrossOrigin(assetCrossOrigin, "stylesheet") ?? resolvedLink.crossOrigin,
-						suppressHydrationWarning: true,
-						nonce
-					}
-				});
-			});
-		});
-		if (manifest.inlineStyle) manifestCssTags.push({
-			tag: "style",
-			attrs: {
-				...manifest.inlineStyle.attrs,
-				nonce
-			},
-			children: manifest.inlineStyle.children,
-			inlineCss: true
-		});
-	}
-	const preloadLinks = [];
-	if (manifest) matches.forEach((match) => {
-		manifest.routes[match.routeId]?.preloads?.forEach((preload) => {
-			preloadLinks.push({
-				tag: "link",
-				attrs: {
-					...getScriptPreloadAttrs(manifest, preload, assetCrossOrigin),
-					nonce
-				}
-			});
-		});
-	});
-	const styles = matches.flatMap((match) => match.styles ?? []).filter((style) => style !== void 0).map(({ children, ...attrs }) => ({
-		tag: "style",
-		attrs: {
-			...attrs,
-			nonce
-		},
-		children
-	}));
-	const headScripts = matches.flatMap((match) => match.headScripts ?? []).filter((script) => script !== void 0).map(({ children, ...script }) => ({
-		tag: "script",
-		attrs: {
-			...script,
-			nonce
-		},
-		children
-	}));
-	const tags = [];
-	appendUniqueUserTags(tags, resultMeta);
-	tags.push(...preloadLinks);
-	appendUniqueUserTags(tags, constructedLinks);
-	tags.push(...manifestCssTags);
-	appendUniqueUserTags(tags, styles);
-	appendUniqueUserTags(tags, headScripts);
-	return tags;
-}
-/**
-* Build the head/link/meta/script tags from the renderable presented prefix.
-* Used internally by `HeadContent`.
-*/
-var useTags = (assetCrossOrigin) => {
-	const router = useRouter();
-	return buildTagsFromMatches(router, router.options.ssr?.nonce, router.stores.matches.get(), assetCrossOrigin);
-};
-// node_modules/@tanstack/react-router/dist/esm/HeadContent.js
-/**
-* Render route-managed head tags (title, meta, links, styles, head scripts).
-* Place inside the document head of your app shell.
-* @link https://tanstack.com/router/latest/docs/framework/react/guide/document-head-management
-*/
-function HeadContent(props) {
-	const tags = useTags(props.assetCrossOrigin);
-	const nonce = useRouter().options.ssr?.nonce;
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: tags.map((tag) => /* @__PURE__ */ (0, import_react.createElement)(Asset, {
-		...tag,
-		key: `tsr-meta-${JSON.stringify(tag)}`,
-		nonce
-	})) });
-}
-// node_modules/@tanstack/react-router/dist/esm/Scripts.js
-var routeScriptAttrs = { suppressHydrationWarning: true };
-/**
-* Render body script tags collected from route matches and SSR manifests.
-* During streaming SSR, `<Scripts>` marks where late hydration scripts may
-* begin to be inserted.
-*/
-var Scripts = () => {
-	const router = useRouter();
-	const nonce = router.options.ssr?.nonce;
-	const getParts = (matches) => {
-		const parts = getSsrBodyScriptParts(matches, router.ssr?.manifest, nonce, routeScriptAttrs);
-		for (const script of parts[1]) if (typeof script.attrs?.src === "string") {
-			const scriptWithHoist = script;
-			scriptWithHoist.preventScriptHoist = true;
-		}
-		return parts;
-	};
-	return renderScripts(composeSsrBodyScripts(getParts(router.stores.matches.get()), router.serverSsr?.takeInitialHydrationScriptTags()));
-};
-function renderScripts(scripts) {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: scripts.map((asset, i) => /* @__PURE__ */ (0, import_react.createElement)(Asset, {
-		...asset,
-		key: `tsr-scripts-${asset.tag}-${i}`
-	})) });
-}
 // node_modules/@tanstack/router-core/dist/esm/ssr/tsrScript.js
 var tsrScript_default = "self.$_TSR={h(){this.hydrated=!0,this.c()},e(){this.streamEnded=!0,this.c()},c(){this.hydrated&&this.streamEnded&&(delete self.$_TSR,delete self.$R.tsr)},p(e){this.initialized?e():this.buffer.push(e)},buffer:[]}";
 // node_modules/@tanstack/router-core/dist/esm/ssr/constants.js
@@ -7450,6 +5490,1964 @@ function makeMergeStream(serverSsr, reader, hydrationOutput, opts) {
 	});
 	disarmLifecycle = armStreamLifecycle(serverSsr, opts, () => terminal, terminate);
 	return stream;
+}
+// node_modules/react/cjs/react.production.js
+/**
+* @license React
+* react.production.js
+*
+* Copyright (c) Meta Platforms, Inc. and affiliates.
+*
+* This source code is licensed under the MIT license found in the
+* LICENSE file in the root directory of this source tree.
+*/
+var require_react_production = /* @__PURE__ */ __commonJSMin(((exports) => {
+	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
+	var REACT_PORTAL_TYPE = Symbol.for("react.portal");
+	var REACT_FRAGMENT_TYPE = Symbol.for("react.fragment");
+	var REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode");
+	var REACT_PROFILER_TYPE = Symbol.for("react.profiler");
+	var REACT_CONSUMER_TYPE = Symbol.for("react.consumer");
+	var REACT_CONTEXT_TYPE = Symbol.for("react.context");
+	var REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
+	var REACT_SUSPENSE_TYPE = Symbol.for("react.suspense");
+	var REACT_MEMO_TYPE = Symbol.for("react.memo");
+	var REACT_LAZY_TYPE = Symbol.for("react.lazy");
+	var REACT_ACTIVITY_TYPE = Symbol.for("react.activity");
+	var REACT_VIEW_TRANSITION_TYPE = Symbol.for("react.view_transition");
+	var MAYBE_ITERATOR_SYMBOL = Symbol.iterator;
+	function getIteratorFn(maybeIterable) {
+		if (null === maybeIterable || "object" !== typeof maybeIterable) return null;
+		maybeIterable = MAYBE_ITERATOR_SYMBOL && maybeIterable[MAYBE_ITERATOR_SYMBOL] || maybeIterable["@@iterator"];
+		return "function" === typeof maybeIterable ? maybeIterable : null;
+	}
+	var ReactNoopUpdateQueue = {
+		isMounted: function() {
+			return !1;
+		},
+		enqueueForceUpdate: function() {},
+		enqueueReplaceState: function() {},
+		enqueueSetState: function() {}
+	};
+	var assign = Object.assign;
+	var emptyObject = {};
+	function Component(props, context, updater) {
+		this.props = props;
+		this.context = context;
+		this.refs = emptyObject;
+		this.updater = updater || ReactNoopUpdateQueue;
+	}
+	Component.prototype.isReactComponent = {};
+	Component.prototype.setState = function(partialState, callback) {
+		if ("object" !== typeof partialState && "function" !== typeof partialState && null != partialState) throw Error("takes an object of state variables to update or a function which returns an object of state variables.");
+		this.updater.enqueueSetState(this, partialState, callback, "setState");
+	};
+	Component.prototype.forceUpdate = function(callback) {
+		this.updater.enqueueForceUpdate(this, callback, "forceUpdate");
+	};
+	function ComponentDummy() {}
+	ComponentDummy.prototype = Component.prototype;
+	function PureComponent(props, context, updater) {
+		this.props = props;
+		this.context = context;
+		this.refs = emptyObject;
+		this.updater = updater || ReactNoopUpdateQueue;
+	}
+	var pureComponentPrototype = PureComponent.prototype = new ComponentDummy();
+	pureComponentPrototype.constructor = PureComponent;
+	assign(pureComponentPrototype, Component.prototype);
+	pureComponentPrototype.isPureReactComponent = !0;
+	var isArrayImpl = Array.isArray;
+	function noop() {}
+	var ReactSharedInternals = {
+		H: null,
+		A: null,
+		T: null,
+		S: null
+	};
+	var hasOwnProperty = Object.prototype.hasOwnProperty;
+	function ReactElement(type, key, props) {
+		var refProp = props.ref;
+		return {
+			$$typeof: REACT_ELEMENT_TYPE,
+			type,
+			key,
+			ref: void 0 !== refProp ? refProp : null,
+			props
+		};
+	}
+	function cloneAndReplaceKey(oldElement, newKey) {
+		return ReactElement(oldElement.type, newKey, oldElement.props);
+	}
+	function isValidElement(object) {
+		return "object" === typeof object && null !== object && object.$$typeof === REACT_ELEMENT_TYPE;
+	}
+	function escape(key) {
+		var escaperLookup = {
+			"=": "=0",
+			":": "=2"
+		};
+		return "$" + key.replace(/[=:]/g, function(match) {
+			return escaperLookup[match];
+		});
+	}
+	var userProvidedKeyEscapeRegex = /\/+/g;
+	function getElementKey(element, index) {
+		return "object" === typeof element && null !== element && null != element.key ? escape("" + element.key) : index.toString(36);
+	}
+	function resolveThenable(thenable) {
+		switch (thenable.status) {
+			case "fulfilled": return thenable.value;
+			case "rejected": throw thenable.reason;
+			default: switch ("string" === typeof thenable.status ? thenable.then(noop, noop) : (thenable.status = "pending", thenable.then(function(fulfilledValue) {
+				"pending" === thenable.status && (thenable.status = "fulfilled", thenable.value = fulfilledValue);
+			}, function(error) {
+				"pending" === thenable.status && (thenable.status = "rejected", thenable.reason = error);
+			})), thenable.status) {
+				case "fulfilled": return thenable.value;
+				case "rejected": throw thenable.reason;
+			}
+		}
+		throw thenable;
+	}
+	function mapIntoArray(children, array, escapedPrefix, nameSoFar, callback) {
+		var type = typeof children;
+		if ("undefined" === type || "boolean" === type) children = null;
+		var invokeCallback = !1;
+		if (null === children) invokeCallback = !0;
+		else switch (type) {
+			case "bigint":
+			case "string":
+			case "number":
+				invokeCallback = !0;
+				break;
+			case "object": switch (children.$$typeof) {
+				case REACT_ELEMENT_TYPE:
+				case REACT_PORTAL_TYPE:
+					invokeCallback = !0;
+					break;
+				case REACT_LAZY_TYPE: return invokeCallback = children._init, mapIntoArray(invokeCallback(children._payload), array, escapedPrefix, nameSoFar, callback);
+			}
+		}
+		if (invokeCallback) return callback = callback(children), invokeCallback = "" === nameSoFar ? "." + getElementKey(children, 0) : nameSoFar, isArrayImpl(callback) ? (escapedPrefix = "", null != invokeCallback && (escapedPrefix = invokeCallback.replace(userProvidedKeyEscapeRegex, "$&/") + "/"), mapIntoArray(callback, array, escapedPrefix, "", function(c) {
+			return c;
+		})) : null != callback && (isValidElement(callback) && (callback = cloneAndReplaceKey(callback, escapedPrefix + (null == callback.key || children && children.key === callback.key ? "" : ("" + callback.key).replace(userProvidedKeyEscapeRegex, "$&/") + "/") + invokeCallback)), array.push(callback)), 1;
+		invokeCallback = 0;
+		var nextNamePrefix = "" === nameSoFar ? "." : nameSoFar + ":";
+		if (isArrayImpl(children)) for (var i = 0; i < children.length; i++) nameSoFar = children[i], type = nextNamePrefix + getElementKey(nameSoFar, i), invokeCallback += mapIntoArray(nameSoFar, array, escapedPrefix, type, callback);
+		else if (i = getIteratorFn(children), "function" === typeof i) for (children = i.call(children), i = 0; !(nameSoFar = children.next()).done;) nameSoFar = nameSoFar.value, type = nextNamePrefix + getElementKey(nameSoFar, i++), invokeCallback += mapIntoArray(nameSoFar, array, escapedPrefix, type, callback);
+		else if ("object" === type) {
+			if ("function" === typeof children.then) return mapIntoArray(resolveThenable(children), array, escapedPrefix, nameSoFar, callback);
+			array = String(children);
+			throw Error("Objects are not valid as a React child (found: " + ("[object Object]" === array ? "object with keys {" + Object.keys(children).join(", ") + "}" : array) + "). If you meant to render a collection of children, use an array instead.");
+		}
+		return invokeCallback;
+	}
+	function mapChildren(children, func, context) {
+		if (null == children) return children;
+		var result = [], count = 0;
+		mapIntoArray(children, result, "", "", function(child) {
+			return func.call(context, child, count++);
+		});
+		return result;
+	}
+	function lazyInitializer(payload) {
+		if (-1 === payload._status) {
+			var thenable = (0, payload._result)();
+			thenable.then(function(moduleObject) {
+				if (0 === payload._status || -1 === payload._status) payload._status = 1, payload._result = moduleObject, void 0 === thenable.status && (thenable.status = "fulfilled", thenable.value = moduleObject);
+			}, function(error) {
+				if (0 === payload._status || -1 === payload._status) payload._status = 2, payload._result = error, void 0 === thenable.status && (thenable.status = "rejected", thenable.reason = error);
+			});
+			-1 === payload._status && (payload._status = 0, payload._result = thenable);
+		}
+		if (1 === payload._status) return payload._result.default;
+		throw payload._result;
+	}
+	var reportGlobalError = "function" === typeof reportError ? reportError : function(error) {
+		if ("object" === typeof window && "function" === typeof window.ErrorEvent) {
+			var event = new window.ErrorEvent("error", {
+				bubbles: !0,
+				cancelable: !0,
+				message: "object" === typeof error && null !== error && "string" === typeof error.message ? String(error.message) : String(error),
+				error
+			});
+			if (!window.dispatchEvent(event)) return;
+		} else if ("object" === typeof process && "function" === typeof process.emit) {
+			process.emit("uncaughtException", error);
+			return;
+		}
+		console.error(error);
+	};
+	function startTransition(scope) {
+		var prevTransition = ReactSharedInternals.T, currentTransition = {};
+		currentTransition.types = null !== prevTransition ? prevTransition.types : null;
+		ReactSharedInternals.T = currentTransition;
+		try {
+			var returnValue = scope(), onStartTransitionFinish = ReactSharedInternals.S;
+			null !== onStartTransitionFinish && onStartTransitionFinish(currentTransition, returnValue);
+			"object" === typeof returnValue && null !== returnValue && "function" === typeof returnValue.then && returnValue.then(noop, reportGlobalError);
+		} catch (error) {
+			reportGlobalError(error);
+		} finally {
+			null !== prevTransition && null !== currentTransition.types && (prevTransition.types = currentTransition.types), ReactSharedInternals.T = prevTransition;
+		}
+	}
+	function addTransitionType(type) {
+		var transition = ReactSharedInternals.T;
+		if (null !== transition) {
+			var transitionTypes = transition.types;
+			null === transitionTypes ? transition.types = [type] : -1 === transitionTypes.indexOf(type) && transitionTypes.push(type);
+		} else startTransition(addTransitionType.bind(null, type));
+	}
+	var Children = {
+		map: mapChildren,
+		forEach: function(children, forEachFunc, forEachContext) {
+			mapChildren(children, function() {
+				forEachFunc.apply(this, arguments);
+			}, forEachContext);
+		},
+		count: function(children) {
+			var n = 0;
+			mapChildren(children, function() {
+				n++;
+			});
+			return n;
+		},
+		toArray: function(children) {
+			return mapChildren(children, function(child) {
+				return child;
+			}) || [];
+		},
+		only: function(children) {
+			if (!isValidElement(children)) throw Error("React.Children.only expected to receive a single React element child.");
+			return children;
+		}
+	};
+	exports.Activity = REACT_ACTIVITY_TYPE;
+	exports.Children = Children;
+	exports.Component = Component;
+	exports.Fragment = REACT_FRAGMENT_TYPE;
+	exports.Profiler = REACT_PROFILER_TYPE;
+	exports.PureComponent = PureComponent;
+	exports.StrictMode = REACT_STRICT_MODE_TYPE;
+	exports.Suspense = REACT_SUSPENSE_TYPE;
+	exports.ViewTransition = REACT_VIEW_TRANSITION_TYPE;
+	exports.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE = ReactSharedInternals;
+	exports.__COMPILER_RUNTIME = {
+		__proto__: null,
+		c: function(size) {
+			return ReactSharedInternals.H.useMemoCache(size);
+		}
+	};
+	exports.addTransitionType = addTransitionType;
+	exports.cache = function(fn) {
+		return function() {
+			return fn.apply(null, arguments);
+		};
+	};
+	exports.cacheSignal = function() {
+		return null;
+	};
+	exports.cloneElement = function(element, config, children) {
+		if (null === element || void 0 === element) throw Error("The argument must be a React element, but you passed " + element + ".");
+		var props = assign({}, element.props), key = element.key;
+		if (null != config) for (propName in void 0 !== config.key && (key = "" + config.key), config) !hasOwnProperty.call(config, propName) || "key" === propName || "__self" === propName || "__source" === propName || "ref" === propName && void 0 === config.ref || (props[propName] = config[propName]);
+		var propName = arguments.length - 2;
+		if (1 === propName) props.children = children;
+		else if (1 < propName) {
+			for (var childArray = Array(propName), i = 0; i < propName; i++) childArray[i] = arguments[i + 2];
+			props.children = childArray;
+		}
+		return ReactElement(element.type, key, props);
+	};
+	exports.createContext = function(defaultValue) {
+		defaultValue = {
+			$$typeof: REACT_CONTEXT_TYPE,
+			_currentValue: defaultValue,
+			_currentValue2: defaultValue,
+			_threadCount: 0,
+			Provider: null,
+			Consumer: null
+		};
+		defaultValue.Provider = defaultValue;
+		defaultValue.Consumer = {
+			$$typeof: REACT_CONSUMER_TYPE,
+			_context: defaultValue
+		};
+		return defaultValue;
+	};
+	exports.createElement = function(type, config, children) {
+		var propName, props = {}, key = null;
+		if (null != config) for (propName in void 0 !== config.key && (key = "" + config.key), config) hasOwnProperty.call(config, propName) && "key" !== propName && "__self" !== propName && "__source" !== propName && (props[propName] = config[propName]);
+		var childrenLength = arguments.length - 2;
+		if (1 === childrenLength) props.children = children;
+		else if (1 < childrenLength) {
+			for (var childArray = Array(childrenLength), i = 0; i < childrenLength; i++) childArray[i] = arguments[i + 2];
+			props.children = childArray;
+		}
+		if (type && type.defaultProps) for (propName in childrenLength = type.defaultProps, childrenLength) void 0 === props[propName] && (props[propName] = childrenLength[propName]);
+		return ReactElement(type, key, props);
+	};
+	exports.createRef = function() {
+		return { current: null };
+	};
+	exports.forwardRef = function(render) {
+		return {
+			$$typeof: REACT_FORWARD_REF_TYPE,
+			render
+		};
+	};
+	exports.isValidElement = isValidElement;
+	exports.lazy = function(ctor) {
+		return {
+			$$typeof: REACT_LAZY_TYPE,
+			_payload: {
+				_status: -1,
+				_result: ctor
+			},
+			_init: lazyInitializer
+		};
+	};
+	exports.memo = function(type, compare) {
+		return {
+			$$typeof: REACT_MEMO_TYPE,
+			type,
+			compare: void 0 === compare ? null : compare
+		};
+	};
+	exports.startTransition = startTransition;
+	exports.unstable_useCacheRefresh = function() {
+		return ReactSharedInternals.H.useCacheRefresh();
+	};
+	exports.use = function(usable) {
+		return ReactSharedInternals.H.use(usable);
+	};
+	exports.useActionState = function(action, initialState, permalink) {
+		return ReactSharedInternals.H.useActionState(action, initialState, permalink);
+	};
+	exports.useCallback = function(callback, deps) {
+		return ReactSharedInternals.H.useCallback(callback, deps);
+	};
+	exports.useContext = function(Context) {
+		return ReactSharedInternals.H.useContext(Context);
+	};
+	exports.useDebugValue = function() {};
+	exports.useDeferredValue = function(value, initialValue) {
+		return ReactSharedInternals.H.useDeferredValue(value, initialValue);
+	};
+	exports.useEffect = function(create, deps) {
+		return ReactSharedInternals.H.useEffect(create, deps);
+	};
+	exports.useEffectEvent = function(callback) {
+		return ReactSharedInternals.H.useEffectEvent(callback);
+	};
+	exports.useId = function() {
+		return ReactSharedInternals.H.useId();
+	};
+	exports.useImperativeHandle = function(ref, create, deps) {
+		return ReactSharedInternals.H.useImperativeHandle(ref, create, deps);
+	};
+	exports.useInsertionEffect = function(create, deps) {
+		return ReactSharedInternals.H.useInsertionEffect(create, deps);
+	};
+	exports.useLayoutEffect = function(create, deps) {
+		return ReactSharedInternals.H.useLayoutEffect(create, deps);
+	};
+	exports.useMemo = function(create, deps) {
+		return ReactSharedInternals.H.useMemo(create, deps);
+	};
+	exports.useOptimistic = function(passthrough, reducer) {
+		return ReactSharedInternals.H.useOptimistic(passthrough, reducer);
+	};
+	exports.useReducer = function(reducer, initialArg, init) {
+		return ReactSharedInternals.H.useReducer(reducer, initialArg, init);
+	};
+	exports.useRef = function(initialValue) {
+		return ReactSharedInternals.H.useRef(initialValue);
+	};
+	exports.useState = function(initialState) {
+		return ReactSharedInternals.H.useState(initialState);
+	};
+	exports.useSyncExternalStore = function(subscribe, getSnapshot, getServerSnapshot) {
+		return ReactSharedInternals.H.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+	};
+	exports.useTransition = function() {
+		return ReactSharedInternals.H.useTransition();
+	};
+	exports.version = "19.3.1";
+}));
+// node_modules/react/index.js
+var require_react = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+	module.exports = require_react_production();
+}));
+// node_modules/@tanstack/react-router/dist/esm/utils.js
+var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
+/**
+* React.use if available (React 19+), undefined otherwise.
+*/
+var reactUse = "use" in import_react ? import_react.use : void 0;
+var useLayoutEffect = import_react.useEffect;
+// node_modules/react/cjs/react-jsx-runtime.production.js
+/**
+* @license React
+* react-jsx-runtime.production.js
+*
+* Copyright (c) Meta Platforms, Inc. and affiliates.
+*
+* This source code is licensed under the MIT license found in the
+* LICENSE file in the root directory of this source tree.
+*/
+var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((exports) => {
+	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
+	function jsxProd(type, config, maybeKey) {
+		var key = null;
+		void 0 !== maybeKey && (key = "" + maybeKey);
+		void 0 !== config.key && (key = "" + config.key);
+		if ("key" in config) {
+			maybeKey = {};
+			for (var propName in config) "key" !== propName && (maybeKey[propName] = config[propName]);
+		} else maybeKey = config;
+		config = maybeKey.ref;
+		return {
+			$$typeof: REACT_ELEMENT_TYPE,
+			type,
+			key,
+			ref: void 0 !== config ? config : null,
+			props: maybeKey
+		};
+	}
+	exports.Fragment = Symbol.for("react.fragment");
+	exports.jsx = jsxProd;
+	exports.jsxs = jsxProd;
+}));
+// node_modules/react/jsx-runtime.js
+var require_jsx_runtime = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+	module.exports = require_react_jsx_runtime_production();
+}));
+// node_modules/@tanstack/react-router/dist/esm/CatchBoundary.js
+var import_jsx_runtime = require_jsx_runtime();
+var CatchBoundary = class extends import_react.Component {
+	constructor(..._args) {
+		super(..._args);
+		this.state = { error: 0 };
+		this.reset = () => {
+			this.setState({ error: 0 });
+		};
+	}
+	static getDerivedStateFromProps(props, state) {
+		const resetKey = props.getResetKey();
+		if (state.error && state.resetKey !== resetKey) return {
+			resetKey,
+			error: 0
+		};
+		return { resetKey };
+	}
+	static getDerivedStateFromError(error) {
+		return { error: [error] };
+	}
+	componentDidCatch(error, errorInfo) {
+		this.props.onCatch?.(error, errorInfo);
+	}
+	render() {
+		const error = this.state.error;
+		if (error) return import_react.createElement(this.props.errorComponent ?? ErrorComponent, {
+			error: error[0],
+			reset: this.reset
+		});
+		return this.props.children;
+	}
+};
+function ErrorComponent({ error }) {
+	const [show, setShow] = import_react.useState(false);
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		style: {
+			padding: ".5rem",
+			maxWidth: "100%"
+		},
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				style: {
+					display: "flex",
+					alignItems: "center",
+					gap: ".5rem"
+				},
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("strong", {
+					style: { fontSize: "1rem" },
+					children: "Something went wrong!"
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					style: {
+						appearance: "none",
+						fontSize: ".6em",
+						border: "1px solid currentColor",
+						padding: ".1rem .2rem",
+						fontWeight: "bold",
+						borderRadius: ".25rem"
+					},
+					onClick: () => setShow((d) => !d),
+					children: show ? "Hide Error" : "Show Error"
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", { style: { height: ".25rem" } }),
+			show ? /* @__PURE__ */ import_jsx_runtime.jsx("div", { children: /* @__PURE__ */ import_jsx_runtime.jsx("pre", {
+				style: {
+					fontSize: ".7em",
+					border: "1px solid red",
+					borderRadius: ".25rem",
+					padding: ".3rem",
+					color: "red",
+					overflow: "auto"
+				},
+				children: error?.message ? /* @__PURE__ */ import_jsx_runtime.jsx("code", { children: error.message }) : null
+			}) }) : null
+		]
+	});
+}
+// node_modules/@tanstack/react-router/dist/esm/ClientOnly.js
+var getSnapshot = () => true;
+var getServerSnapshot = () => false;
+/**
+* Render the children only after the JS has loaded client-side. Use an optional
+* fallback component if the JS is not yet loaded.
+*
+* @example
+* Render a Chart component if JS loads, renders a simple FakeChart
+* component server-side or if there is no JS. The FakeChart can have only the
+* UI without the behavior or be a loading spinner or skeleton.
+*
+* ```tsx
+* return (
+*   <ClientOnly fallback={<FakeChart />}>
+*     <Chart />
+*   </ClientOnly>
+* )
+* ```
+*/
+function ClientOnly({ children, fallback = null }) {
+	return /* @__PURE__ */ import_jsx_runtime.jsx(import_react.Fragment, { children: useHydrated() ? children : fallback });
+}
+/** @internal */
+function useHydrated(enabled = true) {
+	return import_react.useSyncExternalStore(subscribe, getSnapshot, enabled ? getServerSnapshot : getSnapshot);
+}
+function subscribe() {
+	return () => {};
+}
+var matchContext = import_react.createContext(void 0);
+var dummyMatchContext = import_react.createContext(void 0);
+// node_modules/@tanstack/react-router/dist/esm/routerContext.js
+var routerContext = import_react.createContext(null);
+// node_modules/@tanstack/react-router/dist/esm/useRouter.js
+/**
+* Access the current TanStack Router instance from React context.
+* Must be used within a `RouterProvider`.
+*
+* Options:
+* - `warn`: Log a warning if no router context is found (default: true).
+*
+* @returns The registered router instance.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useRouterHook
+*/
+function useRouter(opts) {
+	return import_react.useContext(routerContext);
+}
+// node_modules/@tanstack/store/dist/alien.js
+/* @__NO_SIDE_EFFECTS__ */
+function createReactiveSystem({ update, notify, unwatched }) {
+	return {
+		link,
+		unlink,
+		propagate,
+		checkDirty,
+		shallowPropagate
+	};
+	function link(dep, sub, version) {
+		const prevDep = sub.depsTail;
+		if (prevDep !== void 0 && prevDep.dep === dep) return;
+		const nextDep = prevDep !== void 0 ? prevDep.nextDep : sub.deps;
+		if (nextDep !== void 0 && nextDep.dep === dep) {
+			nextDep.version = version;
+			sub.depsTail = nextDep;
+			return;
+		}
+		const prevSub = dep.subsTail;
+		if (prevSub !== void 0 && prevSub.version === version && prevSub.sub === sub) return;
+		const newLink = sub.depsTail = dep.subsTail = {
+			version,
+			dep,
+			sub,
+			prevDep,
+			nextDep,
+			prevSub,
+			nextSub: void 0
+		};
+		if (nextDep !== void 0) nextDep.prevDep = newLink;
+		if (prevDep !== void 0) prevDep.nextDep = newLink;
+		else sub.deps = newLink;
+		if (prevSub !== void 0) prevSub.nextSub = newLink;
+		else dep.subs = newLink;
+	}
+	function unlink(link, sub = link.sub) {
+		const dep = link.dep;
+		const prevDep = link.prevDep;
+		const nextDep = link.nextDep;
+		const nextSub = link.nextSub;
+		const prevSub = link.prevSub;
+		if (nextDep !== void 0) nextDep.prevDep = prevDep;
+		else sub.depsTail = prevDep;
+		if (prevDep !== void 0) prevDep.nextDep = nextDep;
+		else sub.deps = nextDep;
+		if (nextSub !== void 0) nextSub.prevSub = prevSub;
+		else dep.subsTail = prevSub;
+		if (prevSub !== void 0) prevSub.nextSub = nextSub;
+		else if ((dep.subs = nextSub) === void 0) unwatched(dep);
+		return nextDep;
+	}
+	function propagate(link) {
+		let next = link.nextSub;
+		let stack;
+		top: do {
+			const sub = link.sub;
+			let flags = sub.flags;
+			if (!(flags & 60)) sub.flags = flags | 32;
+			else if (!(flags & 12)) flags = 0;
+			else if (!(flags & 4)) sub.flags = flags & -9 | 32;
+			else if (!(flags & 48) && isValidLink(link, sub)) {
+				sub.flags = flags | 40;
+				flags &= 1;
+			} else flags = 0;
+			if (flags & 2) notify(sub);
+			if (flags & 1) {
+				const subSubs = sub.subs;
+				if (subSubs !== void 0) {
+					const nextSub = (link = subSubs).nextSub;
+					if (nextSub !== void 0) {
+						stack = {
+							value: next,
+							prev: stack
+						};
+						next = nextSub;
+					}
+					continue;
+				}
+			}
+			if ((link = next) !== void 0) {
+				next = link.nextSub;
+				continue;
+			}
+			while (stack !== void 0) {
+				link = stack.value;
+				stack = stack.prev;
+				if (link !== void 0) {
+					next = link.nextSub;
+					continue top;
+				}
+			}
+			break;
+		} while (true);
+	}
+	function checkDirty(link, sub) {
+		let stack;
+		let checkDepth = 0;
+		let dirty = false;
+		top: do {
+			const dep = link.dep;
+			const flags = dep.flags;
+			if (sub.flags & 16) dirty = true;
+			else if ((flags & 17) === 17) {
+				if (update(dep)) {
+					const subs = dep.subs;
+					if (subs.nextSub !== void 0) shallowPropagate(subs);
+					dirty = true;
+				}
+			} else if ((flags & 33) === 33) {
+				if (link.nextSub !== void 0 || link.prevSub !== void 0) stack = {
+					value: link,
+					prev: stack
+				};
+				link = dep.deps;
+				sub = dep;
+				++checkDepth;
+				continue;
+			}
+			if (!dirty) {
+				const nextDep = link.nextDep;
+				if (nextDep !== void 0) {
+					link = nextDep;
+					continue;
+				}
+			}
+			while (checkDepth--) {
+				const firstSub = sub.subs;
+				const hasMultipleSubs = firstSub.nextSub !== void 0;
+				if (hasMultipleSubs) {
+					link = stack.value;
+					stack = stack.prev;
+				} else link = firstSub;
+				if (dirty) {
+					if (update(sub)) {
+						if (hasMultipleSubs) shallowPropagate(firstSub);
+						sub = link.sub;
+						continue;
+					}
+					dirty = false;
+				} else sub.flags &= -33;
+				sub = link.sub;
+				const nextDep = link.nextDep;
+				if (nextDep !== void 0) {
+					link = nextDep;
+					continue top;
+				}
+			}
+			return dirty;
+		} while (true);
+	}
+	function shallowPropagate(link) {
+		do {
+			const sub = link.sub;
+			const flags = sub.flags;
+			if ((flags & 48) === 32) {
+				sub.flags = flags | 16;
+				if ((flags & 6) === 2) notify(sub);
+			}
+		} while ((link = link.nextSub) !== void 0);
+	}
+	function isValidLink(checkLink, sub) {
+		let link = sub.depsTail;
+		while (link !== void 0) {
+			if (link === checkLink) return true;
+			link = link.prevDep;
+		}
+		return false;
+	}
+}
+var queuedEffects = [];
+var { link, unlink, propagate, checkDirty, shallowPropagate } = /* @__PURE__ */ createReactiveSystem({
+	update(atom) {
+		return atom._update();
+	},
+	notify(effect) {
+		queuedEffects[queuedEffectsLength++] = effect;
+		effect.flags &= -3;
+	},
+	unwatched(atom) {
+		if (atom.depsTail !== void 0) {
+			atom.depsTail = void 0;
+			atom.flags = 17;
+			purgeDeps(atom);
+		}
+	}
+});
+var queuedEffectsLength = 0;
+function purgeDeps(sub) {
+	const depsTail = sub.depsTail;
+	let dep = depsTail !== void 0 ? depsTail.nextDep : sub.deps;
+	while (dep !== void 0) dep = unlink(dep, sub);
+}
+// node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.production.js
+/**
+* @license React
+* use-sync-external-store-shim.production.js
+*
+* Copyright (c) Meta Platforms, Inc. and affiliates.
+*
+* This source code is licensed under the MIT license found in the
+* LICENSE file in the root directory of this source tree.
+*/
+var require_use_sync_external_store_shim_production = /* @__PURE__ */ __commonJSMin(((exports) => {
+	var React = require_react();
+	function is(x, y) {
+		return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
+	}
+	var objectIs = "function" === typeof Object.is ? Object.is : is;
+	var useState = React.useState;
+	var useEffect = React.useEffect;
+	var useLayoutEffect = React.useLayoutEffect;
+	var useDebugValue = React.useDebugValue;
+	function useSyncExternalStore$2(subscribe, getSnapshot) {
+		var value = getSnapshot(), _useState = useState({ inst: {
+			value,
+			getSnapshot
+		} }), inst = _useState[0].inst, forceUpdate = _useState[1];
+		useLayoutEffect(function() {
+			inst.value = value;
+			inst.getSnapshot = getSnapshot;
+			checkIfSnapshotChanged(inst) && forceUpdate({ inst });
+		}, [
+			subscribe,
+			value,
+			getSnapshot
+		]);
+		useEffect(function() {
+			checkIfSnapshotChanged(inst) && forceUpdate({ inst });
+			return subscribe(function() {
+				checkIfSnapshotChanged(inst) && forceUpdate({ inst });
+			});
+		}, [subscribe]);
+		useDebugValue(value);
+		return value;
+	}
+	function checkIfSnapshotChanged(inst) {
+		var latestGetSnapshot = inst.getSnapshot;
+		inst = inst.value;
+		try {
+			var nextValue = latestGetSnapshot();
+			return !objectIs(inst, nextValue);
+		} catch (error) {
+			return !0;
+		}
+	}
+	function useSyncExternalStore$1(subscribe, getSnapshot) {
+		return getSnapshot();
+	}
+	var shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
+	exports.useSyncExternalStore = void 0 !== React.useSyncExternalStore ? React.useSyncExternalStore : shim;
+}));
+// node_modules/use-sync-external-store/shim/index.js
+var require_shim = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+	module.exports = require_use_sync_external_store_shim_production();
+}));
+// node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.production.js
+/**
+* @license React
+* use-sync-external-store-shim/with-selector.production.js
+*
+* Copyright (c) Meta Platforms, Inc. and affiliates.
+*
+* This source code is licensed under the MIT license found in the
+* LICENSE file in the root directory of this source tree.
+*/
+var require_with_selector_production = /* @__PURE__ */ __commonJSMin(((exports) => {
+	var React = require_react();
+	var shim = require_shim();
+	function is(x, y) {
+		return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
+	}
+	var objectIs = "function" === typeof Object.is ? Object.is : is;
+	var useSyncExternalStore = shim.useSyncExternalStore;
+	var useRef = React.useRef;
+	var useEffect = React.useEffect;
+	var useMemo = React.useMemo;
+	var useDebugValue = React.useDebugValue;
+	exports.useSyncExternalStoreWithSelector = function(subscribe, getSnapshot, getServerSnapshot, selector, isEqual) {
+		var instRef = useRef(null);
+		if (null === instRef.current) {
+			var inst = {
+				hasValue: !1,
+				value: null
+			};
+			instRef.current = inst;
+		} else inst = instRef.current;
+		instRef = useMemo(function() {
+			function memoizedSelector(nextSnapshot) {
+				if (!hasMemo) {
+					hasMemo = !0;
+					memoizedSnapshot = nextSnapshot;
+					nextSnapshot = selector(nextSnapshot);
+					if (void 0 !== isEqual && inst.hasValue) {
+						var currentSelection = inst.value;
+						if (isEqual(currentSelection, nextSnapshot)) return memoizedSelection = currentSelection;
+					}
+					return memoizedSelection = nextSnapshot;
+				}
+				currentSelection = memoizedSelection;
+				if (objectIs(memoizedSnapshot, nextSnapshot)) return currentSelection;
+				var nextSelection = selector(nextSnapshot);
+				if (void 0 !== isEqual && isEqual(currentSelection, nextSelection)) return memoizedSnapshot = nextSnapshot, currentSelection;
+				memoizedSnapshot = nextSnapshot;
+				return memoizedSelection = nextSelection;
+			}
+			var hasMemo = !1, memoizedSnapshot, memoizedSelection, maybeGetServerSnapshot = void 0 === getServerSnapshot ? null : getServerSnapshot;
+			return [function() {
+				return memoizedSelector(getSnapshot());
+			}, null === maybeGetServerSnapshot ? void 0 : function() {
+				return memoizedSelector(maybeGetServerSnapshot());
+			}];
+		}, [
+			getSnapshot,
+			getServerSnapshot,
+			selector,
+			isEqual
+		]);
+		var value = useSyncExternalStore(subscribe, instRef[0], instRef[1]);
+		useEffect(function() {
+			inst.hasValue = !0;
+			inst.value = value;
+		}, [value]);
+		useDebugValue(value);
+		return value;
+	};
+}));
+(/* @__PURE__ */ __commonJSMin(((exports, module) => {
+	module.exports = require_with_selector_production();
+})))();
+/**
+* Read and select the nearest or targeted route match.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useMatchHook
+*/
+function useMatch(opts) {
+	const router = useRouter();
+	const nearestRouteId = import_react.useContext(opts.from ? dummyMatchContext : matchContext);
+	const routeId = opts.from ?? nearestRouteId;
+	const matchStore = router.stores.getMatchStore(routeId);
+	{
+		const match = matchStore.get();
+		if (!match) {
+			if (opts.shouldThrow ?? true) invariant();
+			return;
+		}
+		return opts.select ? opts.select(match) : match;
+	}
+}
+// node_modules/@tanstack/react-router/dist/esm/useLoaderData.js
+/**
+* Read and select the current route's loader data with type‑safety.
+*
+* Options:
+* - `from`/`strict`: Choose which route's data to read and strictness
+* - `select`: Map the loader data to a derived value
+* - `structuralSharing`: Enable structural sharing for stable references
+*
+* @returns The loader data (or selected value) for the matched route.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useLoaderDataHook
+*/
+function useLoaderData(opts) {
+	return useMatch({
+		from: opts.from,
+		strict: opts.strict,
+		structuralSharing: opts.structuralSharing,
+		select: (match) => {
+			return opts.select ? opts.select(match.loaderData) : match.loaderData;
+		}
+	});
+}
+// node_modules/@tanstack/react-router/dist/esm/useLoaderDeps.js
+/**
+* Read and select the current route's loader dependencies object.
+*
+* Options:
+* - `from`: Choose which route's loader deps to read
+* - `select`: Map the deps to a derived value
+* - `structuralSharing`: Enable structural sharing for stable references
+*
+* @returns The loader deps (or selected value) for the matched route.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useLoaderDepsHook
+*/
+function useLoaderDeps(opts) {
+	const { select, ...rest } = opts;
+	return useMatch({
+		...rest,
+		select: (match) => {
+			return select ? select(match.loaderDeps) : match.loaderDeps;
+		}
+	});
+}
+// node_modules/@tanstack/react-router/dist/esm/useParams.js
+/**
+* Access the current route's path parameters with type-safety.
+*
+* Options:
+* - `from`/`strict`: Specify the matched route and whether to enforce strict typing
+* - `select`: Project the params object to a derived value for memoized renders
+* - `structuralSharing`: Enable structural sharing for stable references
+* - `shouldThrow`: Throw if the route is not found in strict contexts
+*
+* @returns The params object (or selected value) for the matched route.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useParamsHook
+*/
+function useParams(opts) {
+	return useMatch({
+		from: opts.from,
+		shouldThrow: opts.shouldThrow,
+		structuralSharing: opts.structuralSharing,
+		strict: opts.strict,
+		select: (match) => {
+			const params = opts.strict === false ? match.params : match._strictParams;
+			return opts.select ? opts.select(params) : params;
+		}
+	});
+}
+// node_modules/@tanstack/react-router/dist/esm/useSearch.js
+/**
+* Read and select the current route's search parameters with type-safety.
+*
+* Options:
+* - `from`/`strict`: Control which route's search is read and how strictly it's typed
+* - `select`: Map the search object to a derived value for render optimization
+* - `structuralSharing`: Enable structural sharing for stable references
+* - `shouldThrow`: Throw when the route is not found (strict contexts)
+*
+* @returns The search object (or selected value) for the matched route.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useSearchHook
+*/
+function useSearch(opts) {
+	return useMatch({
+		from: opts.from,
+		strict: opts.strict,
+		shouldThrow: opts.shouldThrow,
+		structuralSharing: opts.structuralSharing,
+		select: (match) => {
+			return opts.select ? opts.select(match.search) : match.search;
+		}
+	});
+}
+// node_modules/@tanstack/react-router/dist/esm/useNavigate.js
+/**
+* Imperative navigation hook.
+*
+* Returns a stable `navigate(options)` function to change the current location
+* programmatically. Prefer the `Link` component for user-initiated navigation,
+* and use this hook from effects, callbacks, or handlers where imperative
+* navigation is required.
+*
+* Options:
+* - `from`: Optional route base used to resolve relative `to` paths.
+*
+* @returns A function that accepts `NavigateOptions`.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useNavigateHook
+*/
+function useNavigate(_defaultOpts) {
+	const router = useRouter();
+	return import_react.useCallback((options) => {
+		return router.navigate({
+			...options,
+			from: options.from ?? _defaultOpts?.from
+		});
+	}, [_defaultOpts?.from, router]);
+}
+/**
+* Component that triggers a navigation when rendered. Navigation executes
+* in an effect after mount/update.
+*
+* Props are the same as `NavigateOptions` used by `navigate()`.
+*
+* @returns null
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/navigateComponent
+*/
+function Navigate(props) {
+	const router = useRouter();
+	const navigate = useNavigate();
+	const previousPropsRef = import_react.useRef(null);
+	useLayoutEffect(() => {
+		if (previousPropsRef.current !== props) {
+			navigate(props);
+			previousPropsRef.current = props;
+		}
+	}, [
+		router,
+		props,
+		navigate
+	]);
+	return null;
+}
+// node_modules/@tanstack/react-router/dist/esm/useRouteContext.js
+/**
+* Read and select the current route's context with type-safety.
+*
+* Options:
+* - `from`/`strict`: Choose which route's context to read and strictness
+* - `select`: Map the route context to a derived value
+* - `structuralSharing`: Enable structural sharing for stable references
+*
+* @returns The route context (or selected value) for the matched route.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useRouteContextHook
+*/
+function useRouteContext(opts) {
+	return useMatch({
+		...opts,
+		select: (match) => opts.select ? opts.select(match.context) : match.context
+	});
+}
+function resolveExternalLink(to, protocolAllowlist) {
+	const scheme = typeof to === "string" && getUrlScheme(to);
+	if (!scheme) return;
+	if (!protocolAllowlist.has(scheme)) return null;
+	return to;
+}
+function resolveIsActive(location, next, activeOptions, basepath) {
+	const currentPath = removeTrailingSlash(location.pathname, basepath);
+	const nextPath = removeTrailingSlash(next.pathname, basepath);
+	if (activeOptions?.exact ? currentPath !== nextPath : !(currentPath.startsWith(nextPath) && (currentPath.length === nextPath.length || currentPath[nextPath.length] === "/"))) return false;
+	if (activeOptions?.includeSearch ?? true) {
+		if (!deepEqual(location.search, next.search, !activeOptions?.exact, activeOptions?.explicitUndefined)) return false;
+	}
+	return !activeOptions?.includeHash || location.hash === next.hash;
+}
+function useLinkProps(options, forwardedRef, host) {
+	return getServerLinkProps(useRouter(), options, forwardedRef, host);
+}
+var STATIC_EMPTY_OBJECT = {};
+var STATIC_ACTIVE_OBJECT = { className: "active" };
+var ROUTER_OPTION_KEYS = /* @__PURE__ */ new Set([
+	"to",
+	"params",
+	"search",
+	"hash",
+	"state",
+	"mask",
+	"from",
+	"unsafeRelative",
+	"reloadDocument",
+	"preload",
+	"preloadDelay",
+	"hashScrollIntoView",
+	"replace",
+	"startTransition",
+	"resetScroll",
+	"viewTransition",
+	"ignoreBlocker",
+	"activeProps",
+	"inactiveProps",
+	"activeOptions",
+	"_asChild"
+]);
+function collectElementProps(options, host) {
+	const props = {};
+	for (const key in options) {
+		if (ROUTER_OPTION_KEYS.has(key) || key === "type" && host !== void 0 || key === "disabled" && host === "a") continue;
+		props[key] = options[key];
+	}
+	return props;
+}
+function applyLinkState(props, options, isActive, href, linkDisabled, host) {
+	const { activeProps, inactiveProps, className, style, target } = options;
+	const stateProps = functionalUpdate(isActive ? activeProps : inactiveProps, {}) ?? (isActive ? STATIC_ACTIVE_OBJECT : STATIC_EMPTY_OBJECT);
+	Object.assign(props, stateProps);
+	props.href = href;
+	if (host !== "a") props.disabled = linkDisabled;
+	props.target = target;
+	const stateStyle = stateProps.style;
+	if (style || stateStyle) props.style = style && stateStyle ? {
+		...style,
+		...stateStyle
+	} : style || stateStyle;
+	const stateClassName = stateProps.className;
+	if (className || stateClassName) props.className = className ? stateClassName ? `${className} ${stateClassName}` : className : stateClassName;
+	if (linkDisabled) {
+		props.role = "link";
+		props["aria-disabled"] = true;
+	}
+	if (isActive) {
+		props["data-status"] = "active";
+		props["aria-current"] = "page";
+	}
+	return props;
+}
+function getServerLinkProps(router, options, forwardedRef, host) {
+	const { to, disabled, activeOptions } = options;
+	const directExternalLink = resolveExternalLink(to, router.protocolAllowlist);
+	const next = directExternalLink === void 0 ? router.buildLocation(options) : void 0;
+	const hrefOption = next ? getHrefOption(next, router, disabled) : directExternalLink ?? void 0;
+	const linkDisabled = disabled || !hrefOption;
+	const externalLink = directExternalLink ?? (hrefOption && getUrlScheme(hrefOption) ? hrefOption : void 0);
+	const props = collectElementProps(options, host);
+	props.ref = forwardedRef;
+	if (externalLink) {
+		props.href = externalLink;
+		return props;
+	}
+	return applyLinkState(props, options, !!next && !(!disabled && !hrefOption) && !activeOptions?.includeHash && resolveIsActive(router.stores.location.get(), next, activeOptions, router.basepath), hrefOption, linkDisabled, host);
+}
+function getHrefOption(next, router, disabled) {
+	if (disabled) return;
+	const location = next.maskedLocation ?? next;
+	const href = location.external ? location.publicHref : router.history.createHref(location.publicHref) || "/";
+	if ((location.external || href !== location.publicHref) && isDangerousProtocol(href, router.protocolAllowlist)) return;
+	return href;
+}
+/**
+* A strongly-typed anchor component for declarative navigation.
+* Handles path, search, hash and state updates with optional route preloading
+* and active-state styling.
+*
+* Props:
+* - `preload`: Controls route preloading (eg. 'intent', 'render', 'viewport', true/false)
+* - `preloadDelay`: Delay in ms before preloading on focus, hover, or viewport entry
+* - `activeProps`/`inactiveProps`: Additional props merged when link is active/inactive
+* - `resetScroll`/`hashScrollIntoView`: Control scroll behavior on navigation
+* - `viewTransition`/`startTransition`: Use View Transitions/React transitions for navigation
+* - `ignoreBlocker`: Bypass registered blockers
+*
+* @returns An anchor-like element that navigates without full page reloads.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/linkComponent
+*/
+var Link = import_react.memo(import_react.forwardRef((props, ref) => {
+	const host = props._asChild || "a";
+	const linkProps = useLinkProps(props, ref, host);
+	const children = typeof props.children === "function" ? props.children({ isActive: linkProps["data-status"] === "active" }) : props.children;
+	return import_react.createElement(host, linkProps, children);
+}), areLinkPropsEqual);
+function areLinkPropsEqual(prev, next) {
+	let extraKeys = 0;
+	for (const key in next) {
+		extraKeys++;
+		if (prev[key] === next[key]) continue;
+		if (!ROUTER_OPTION_KEYS.has(key) || !deepEqual(prev[key], next[key], false, true)) return false;
+	}
+	for (const _key in prev) extraKeys--;
+	return extraKeys === 0;
+}
+// node_modules/@tanstack/react-router/dist/esm/route.js
+var Route = class extends BaseRoute {
+	/**
+	* @deprecated Use the `createRoute` function instead.
+	*/
+	constructor(options) {
+		super(options);
+		this.useMatch = (opts) => {
+			return useMatch({
+				...opts,
+				from: this.id
+			});
+		};
+		this.useRouteContext = (opts) => {
+			return useRouteContext({
+				...opts,
+				from: this.id
+			});
+		};
+		this.useSearch = (opts) => {
+			return useSearch({
+				...opts,
+				from: this.id
+			});
+		};
+		this.useParams = (opts) => {
+			return useParams({
+				...opts,
+				from: this.id
+			});
+		};
+		this.useLoaderDeps = (opts) => {
+			return useLoaderDeps({
+				...opts,
+				from: this.id
+			});
+		};
+		this.useLoaderData = (opts) => {
+			return useLoaderData({
+				...opts,
+				from: this.id
+			});
+		};
+		this.useNavigate = () => {
+			return useNavigate({ from: this.fullPath });
+		};
+		this.Link = import_react.forwardRef((props, ref) => {
+			return /* @__PURE__ */ import_jsx_runtime.jsx(Link, {
+				ref,
+				from: this.fullPath,
+				...props
+			});
+		});
+	}
+};
+/**
+* Creates a non-root Route instance for code-based routing.
+*
+* Use this to define a route that will be composed into a route tree
+* (typically via a parent route's `addChildren`). If you're using file-based
+* routing, prefer `createFileRoute`.
+*
+* @param options Route options (path, component, loader, context, etc.).
+* @returns A Route instance to be attached to the route tree.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/createRouteFunction
+*/
+function createRoute(options) {
+	return new Route(options);
+}
+var RootRoute = class extends BaseRootRoute {
+	/**
+	* @deprecated `RootRoute` is now an internal implementation detail. Use `createRootRoute()` instead.
+	*/
+	constructor(options) {
+		super(options);
+		this.useMatch = (opts) => {
+			return useMatch({
+				...opts,
+				from: this.id
+			});
+		};
+		this.useRouteContext = (opts) => {
+			return useRouteContext({
+				...opts,
+				from: this.id
+			});
+		};
+		this.useSearch = (opts) => {
+			return useSearch({
+				...opts,
+				from: this.id
+			});
+		};
+		this.useParams = (opts) => {
+			return useParams({
+				...opts,
+				from: this.id
+			});
+		};
+		this.useLoaderDeps = (opts) => {
+			return useLoaderDeps({
+				...opts,
+				from: this.id
+			});
+		};
+		this.useLoaderData = (opts) => {
+			return useLoaderData({
+				...opts,
+				from: this.id
+			});
+		};
+		this.useNavigate = () => {
+			return useNavigate({ from: this.fullPath });
+		};
+		this.Link = import_react.forwardRef((props, ref) => {
+			return /* @__PURE__ */ import_jsx_runtime.jsx(Link, {
+				ref,
+				from: this.fullPath,
+				...props
+			});
+		});
+	}
+};
+/**
+* Creates a root Route instance used to build your route tree.
+*
+* Typically paired with `createRouter({ routeTree })`. If you need to require
+* a typed router context, use `createRootRouteWithContext` instead.
+*
+* @param options Root route options (component, error, pending, etc.).
+* @returns A root route instance.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/createRootRouteFunction
+*/
+function createRootRoute(options) {
+	return new RootRoute(options);
+}
+// node_modules/@tanstack/react-router/dist/esm/fileRoute.js
+/**
+* Creates a file-based Route factory for a given path.
+*
+* Used by TanStack Router's file-based routing to associate a file with a
+* route. The returned function accepts standard route options. In normal usage
+* the `path` string is inserted and maintained by the `tsr` generator.
+*
+* @param path File path literal for the route (usually auto-generated).
+* @returns A function that accepts Route options and returns a Route instance.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/createFileRouteFunction
+*/
+function createFileRoute(path) {
+	return (options) => {
+		const route = createRoute(options);
+		route.isRoot = false;
+		return route;
+	};
+}
+// node_modules/@tanstack/react-router/dist/esm/lazyRouteComponent.js
+/**
+* Wrap a dynamic import to create a route component that supports
+* `.preload()` and friendly reload-on-module-missing behavior.
+*
+* @param importer Function returning a module promise
+* @param exportName Named export to use (default: `default`)
+* @returns A lazy route component compatible with TanStack Router
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/lazyRouteComponentFunction
+*/
+function lazyRouteComponent(importer, exportName) {
+	let loadPromise;
+	let comp;
+	let error;
+	const load = () => {
+		if (!loadPromise) {
+			error = void 0;
+			loadPromise = importer().then((res) => {
+				comp = res[exportName ?? "default"];
+			}).catch((err) => {
+				loadPromise = void 0;
+				error = err;
+			});
+		}
+		return loadPromise;
+	};
+	const lazyComp = function Lazy(props) {
+		if (error) {
+			isModuleNotFoundError(error);
+			throw error;
+		}
+		if (!comp) {
+			if (reactUse) reactUse(load());
+			else throw load();
+		}
+		return import_react.createElement(comp, props);
+	};
+	lazyComp.preload = load;
+	return lazyComp;
+}
+// node_modules/@tanstack/react-router/dist/esm/Transitioner.js
+function settleOwner(owner, rendered) {
+	const settle = owner[1];
+	owner.length = 0;
+	settle?.(rendered);
+}
+// node_modules/@tanstack/react-router/dist/esm/not-found.js
+function CatchNotFound(props) {
+	const router = useRouter();
+	{
+		const resetKey = `not-found-${router.stores.location.get().pathname}-${router.stores.status.get()}`;
+		return /* @__PURE__ */ import_jsx_runtime.jsx(CatchBoundary, {
+			getResetKey: () => resetKey,
+			onCatch: (error, errorInfo) => {
+				if (isNotFound(error)) props.onCatch?.(error, errorInfo);
+				else throw error;
+			},
+			errorComponent: ({ error }) => {
+				if (isNotFound(error)) return props.fallback?.(error);
+				else throw error;
+			},
+			children: props.children
+		});
+	}
+}
+function DefaultGlobalNotFound() {
+	return /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Not Found" });
+}
+// node_modules/@tanstack/react-router/dist/esm/renderRouteNotFound.js
+/**
+* Renders a not found component for a route when no matching route is found.
+*
+* @param router - The router instance containing the route configuration
+* @param route - The route that triggered the not found state
+* @param data - Additional data to pass to the not found component
+* @returns The rendered not found component or a default fallback component
+*/
+function renderRouteNotFound(router, route, data) {
+	if (!route.options.notFoundComponent) {
+		if (router.options.defaultNotFoundComponent) return /* @__PURE__ */ import_jsx_runtime.jsx(router.options.defaultNotFoundComponent, { ...data });
+		return /* @__PURE__ */ import_jsx_runtime.jsx(DefaultGlobalNotFound, {});
+	}
+	return /* @__PURE__ */ import_jsx_runtime.jsx(route.options.notFoundComponent, { ...data });
+}
+// node_modules/@tanstack/react-router/dist/esm/ScriptOnce.js
+/**
+* Server-only helper to emit a script tag exactly once during SSR.
+*/
+function ScriptOnce({ children }) {
+	const router = useRouter();
+	return /* @__PURE__ */ import_jsx_runtime.jsx("script", {
+		nonce: router.options.ssr?.nonce,
+		dangerouslySetInnerHTML: { __html: children + ";document.currentScript.remove()" }
+	});
+}
+// node_modules/@tanstack/router-core/dist/esm/scroll-restoration-inline.js
+var scroll_restoration_inline_default = "function(a,f){let l;try{l=JSON.parse(sessionStorage.getItem(a)||\"{}\")}catch{return}const n=l?.[f||history.state?.__TSR_key];let c=!1;for(const t in n){const e=n[t],o=e?.scrollX,s=e?.scrollY;if(Number.isFinite(o)&&Number.isFinite(s)){if(t===\"window\")scrollTo(o,s),c=!0;else if(t)try{const r=document.querySelector(t);r&&(r.scrollLeft=o,r.scrollTop=s)}catch{}}}if(c)return;const i=location.hash.slice(1);if(i){const t=history.state?.__hashScrollIntoViewOptions??!0;if(t){const e=document.getElementById(i);e&&e.scrollIntoView(t)}return}scrollTo(0,0)}";
+// node_modules/@tanstack/router-core/dist/esm/scroll-restoration-script/server.js
+var defaultInlineScrollRestorationScript = `(${scroll_restoration_inline_default})(${escapeHtml(JSON.stringify(storageKey))})`;
+function getScrollRestorationScript(key) {
+	if (key === void 0) return defaultInlineScrollRestorationScript;
+	return `(${scroll_restoration_inline_default})(${escapeHtml(JSON.stringify(storageKey))},${escapeHtml(JSON.stringify(key))})`;
+}
+function getScrollRestorationScriptForRouter(router) {
+	if (typeof router.options.scrollRestoration === "function" && !router.options.scrollRestoration({ location: router.latestLocation })) return null;
+	const getKey = router.options.getScrollRestorationKey;
+	if (!getKey) return defaultInlineScrollRestorationScript;
+	const location = router.latestLocation;
+	const userKey = getKey(location);
+	if (userKey === defaultGetScrollRestorationKey(location)) return defaultInlineScrollRestorationScript;
+	return getScrollRestorationScript(userKey);
+}
+// node_modules/@tanstack/react-router/dist/esm/scroll-restoration.js
+function ScrollRestoration() {
+	const script = getScrollRestorationScriptForRouter(useRouter());
+	if (!script) return null;
+	return /* @__PURE__ */ import_jsx_runtime.jsx(ScriptOnce, { children: script });
+}
+// node_modules/@tanstack/react-router/dist/esm/Match.js
+function renderPending(router, route) {
+	const PendingComponent = route?.options.pendingComponent ?? router.options.defaultPendingComponent;
+	if (!PendingComponent) return null;
+	return /* @__PURE__ */ import_jsx_runtime.jsx(PendingComponent, {});
+}
+var canWrapInSuspense = (router, route, ssr) => !route.isRoot || route.options.shellComponent || route.options.wrapInSuspense || ssr === false || ssr === "data-only" || false;
+var Match = import_react.memo(function MatchImpl({ routeId }) {
+	const router = useRouter();
+	return matchView(router, router.stores.byRoute.get(routeId).get());
+});
+function matchView(router, match) {
+	const route = router.routesById[match.routeId];
+	const pendingElement = renderPending(router, route);
+	const routeErrorComponent = route.options.errorComponent ?? router.options.defaultErrorComponent;
+	const routeOnCatch = route.options.onCatch ?? router.options.defaultOnCatch;
+	const routeNotFoundComponent = route.isRoot ? route.options.notFoundComponent ?? router.options.notFoundRoute?.options.component : route.options.notFoundComponent;
+	const resolvedNoSsr = match.ssr === false || match.ssr === "data-only";
+	const wrapInSuspense = canWrapInSuspense(router, route, match.ssr) && (route.options.wrapInSuspense ?? pendingElement ?? (route.options.errorComponent?.preload || resolvedNoSsr));
+	let content = /* @__PURE__ */ import_jsx_runtime.jsx(MatchInner, { match });
+	if (resolvedNoSsr) content = /* @__PURE__ */ import_jsx_runtime.jsx(ClientOnly, {
+		fallback: pendingElement,
+		children: content
+	});
+	if (routeNotFoundComponent) content = /* @__PURE__ */ import_jsx_runtime.jsx(CatchNotFound, {
+		fallback: (error) => {
+			error.routeId ??= match.routeId;
+			if (error.routeId !== match.routeId) throw error;
+			return import_react.createElement(routeNotFoundComponent, error);
+		},
+		children: content
+	});
+	if (routeErrorComponent) content = /* @__PURE__ */ import_jsx_runtime.jsx(CatchBoundary, {
+		getResetKey: () => match,
+		errorComponent: routeErrorComponent,
+		onCatch: (error, errorInfo) => {
+			if (isNotFound(error)) {
+				error.routeId ??= match.routeId;
+				throw error;
+			}
+			routeOnCatch?.(error, errorInfo);
+		},
+		children: content
+	});
+	if (wrapInSuspense) content = /* @__PURE__ */ import_jsx_runtime.jsx(import_react.Suspense, {
+		fallback: pendingElement,
+		children: content
+	});
+	const scrollRestoration = route.parentRoute?.id === "__root__" && router.options.scrollRestoration ? /* @__PURE__ */ import_jsx_runtime.jsx(ScrollRestoration, {}) : null;
+	const ShellComponent = route.isRoot && route.options.shellComponent;
+	return ShellComponent ? /* @__PURE__ */ import_jsx_runtime.jsx(matchContext.Provider, {
+		value: match.routeId,
+		children: /* @__PURE__ */ import_jsx_runtime.jsxs(ShellComponent, { children: [content, scrollRestoration] })
+	}) : /* @__PURE__ */ import_jsx_runtime.jsxs(matchContext.Provider, {
+		value: match.routeId,
+		children: [content, scrollRestoration]
+	});
+}
+var MatchInner = import_react.memo(function MatchInnerImpl({ match }) {
+	const router = useRouter();
+	const routeId = match.routeId;
+	const route = router.routesById[routeId];
+	const key = import_react.useMemo(() => {
+		const remountDeps = (route.options.remountDeps ?? router.options.defaultRemountDeps)?.({
+			routeId,
+			loaderDeps: match.loaderDeps,
+			params: match._strictParams,
+			search: match._strictSearch
+		});
+		return remountDeps ? JSON.stringify(remountDeps) : void 0;
+	}, [
+		routeId,
+		match.loaderDeps,
+		match._strictParams,
+		match._strictSearch,
+		route.options.remountDeps,
+		router.options.defaultRemountDeps
+	]);
+	const out = import_react.useMemo(() => {
+		const Comp = route.options.component ?? router.options.defaultComponent;
+		return Comp ? /* @__PURE__ */ import_jsx_runtime.jsx(Comp, {}, key) : /* @__PURE__ */ import_jsx_runtime.jsx(Outlet, {});
+	}, [
+		key,
+		route.options.component,
+		router.options.defaultComponent
+	]);
+	if (match.status === "pending") {
+		if (router.ssr && !canWrapInSuspense(router, route, match.ssr)) return out;
+		if (router._tx) throw router._tx[5];
+		return renderPending(router, route);
+	}
+	if (match.status === "notFound") return renderRouteNotFound(router, route, match.error);
+	if (match.status === "error") {
+		const RouteErrorComponent = (route.options.errorComponent ?? router.options.defaultErrorComponent) || ErrorComponent;
+		return /* @__PURE__ */ import_jsx_runtime.jsx(RouteErrorComponent, {
+			error: match.error,
+			reset: void 0,
+			info: { componentStack: "" }
+		});
+	}
+	return out;
+});
+/**
+* Render the next child match in the route tree. Typically used inside
+* a route component to render nested routes.
+*
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/outletComponent
+*/
+var Outlet = import_react.memo(function OutletImpl() {
+	const router = useRouter();
+	const routeId = import_react.useContext(matchContext);
+	let parentGlobalNotFound;
+	let parentNotFoundError;
+	let childRouteId;
+	{
+		const matches = router.stores.matches.get();
+		const parentIndex = matches.findIndex((match) => match.routeId === routeId);
+		const parentMatch = matches[parentIndex];
+		parentGlobalNotFound = !!parentMatch._notFound;
+		parentNotFoundError = parentMatch.error;
+		childRouteId = matches[parentIndex + 1]?.routeId;
+	}
+	if (parentGlobalNotFound) return renderRouteNotFound(router, router.routesById[routeId], parentNotFoundError);
+	if (!childRouteId) return null;
+	const nextMatch = /* @__PURE__ */ import_jsx_runtime.jsx(Match, { routeId: childRouteId });
+	if (routeId === "__root__") return /* @__PURE__ */ import_jsx_runtime.jsx(import_react.Suspense, {
+		fallback: renderPending(router),
+		children: nextMatch
+	});
+	return nextMatch;
+});
+// node_modules/@tanstack/react-router/dist/esm/Matches.js
+/**
+* Internal component that renders the router's active match tree with
+* suspense, error, and not-found boundaries. Rendered by `RouterProvider`.
+*/
+function Matches() {
+	const router = useRouter();
+	renderPending(router, router.routesById[rootRouteId]);
+	const inner = /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [false, /* @__PURE__ */ import_jsx_runtime.jsx(MatchesInner, {})] });
+	return router.options.InnerWrap ? /* @__PURE__ */ import_jsx_runtime.jsx(router.options.InnerWrap, { children: inner }) : inner;
+}
+function MatchesInner() {
+	const router = useRouter();
+	const acknowledgement = router._rendered;
+	const matches = router.stores.matches.get();
+	const match = matches[0];
+	const routeId = match?.routeId;
+	useLayoutEffect(() => {
+		if (acknowledgement[0] === matches) settleOwner(acknowledgement, true);
+	}, [acknowledgement, matches]);
+	const matchComponent = routeId ? /* @__PURE__ */ import_jsx_runtime.jsx(Match, { routeId }) : null;
+	return router.options.disableGlobalCatchBoundary ? matchComponent : /* @__PURE__ */ import_jsx_runtime.jsx(CatchBoundary, {
+		getResetKey: () => match,
+		onCatch: void 0,
+		children: matchComponent
+	});
+}
+// node_modules/@tanstack/react-router/dist/esm/routerStores.js
+var getStoreFactory = (opts) => {
+	return {
+		createMutableStore: createNonReactiveMutableStore,
+		createReadonlyStore: createNonReactiveReadonlyStore,
+		batch: (fn) => fn()
+	};
+};
+// node_modules/@tanstack/react-router/dist/esm/router.js
+/**
+* Creates a new Router instance for React.
+*
+* Pass the returned router to `RouterProvider` to enable routing.
+* Notable options: `routeTree` (your route definitions) and `context`
+* (required if the root route was created with `createRootRouteWithContext`).
+*
+* @param options Router options used to configure the router.
+* @returns A Router instance to be provided to `RouterProvider`.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/createRouterFunction
+*/
+var createRouter = (options) => {
+	return new Router(options);
+};
+var Router = class extends RouterCore {
+	constructor(options) {
+		super(options, getStoreFactory);
+	}
+};
+// node_modules/@tanstack/react-router/dist/esm/RouterProvider.js
+/**
+* Low-level provider that places the router into React context and optionally
+* updates router options from props. Most apps should use `RouterProvider`.
+*/
+function RouterContextProvider({ router, children, ...rest }) {
+	if (hasKeys(rest)) router.update({
+		...router.options,
+		...rest,
+		context: {
+			...router.options.context,
+			...rest.context
+		}
+	});
+	const provider = /* @__PURE__ */ import_jsx_runtime.jsx(routerContext.Provider, {
+		value: router,
+		children
+	});
+	if (router.options.Wrap) return /* @__PURE__ */ import_jsx_runtime.jsx(router.options.Wrap, { children: provider });
+	return provider;
+}
+/**
+* Renders the current match presentation and provides the router to the React
+* tree via context.
+*
+* Accepts mutable router options via props. Configure initialization-only
+* options with `createRouter`.
+*
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/createRouterFunction
+*/
+function RouterProvider({ router, ...rest }) {
+	return /* @__PURE__ */ import_jsx_runtime.jsx(RouterContextProvider, {
+		router,
+		...rest,
+		children: /* @__PURE__ */ import_jsx_runtime.jsx(Matches, {})
+	});
+}
+// node_modules/@tanstack/react-router/dist/esm/Asset.js
+var noopScriptHandler = () => {};
+function setScriptAttrs(script, attrs) {
+	if (!attrs) return;
+	for (const [key, value] of Object.entries(attrs)) if (key !== "suppressHydrationWarning" && value !== void 0 && value !== false) script.setAttribute(key, typeof value === "boolean" ? "" : String(value));
+}
+function Asset(asset) {
+	const { attrs, children, nonce, preventScriptHoist } = asset;
+	const innerHTML = import_react.useMemo(() => children === void 0 ? void 0 : { __html: children }, [children]);
+	switch (asset.tag) {
+		case "title": return /* @__PURE__ */ import_jsx_runtime.jsx("title", {
+			...attrs,
+			suppressHydrationWarning: true,
+			children
+		});
+		case "meta": return /* @__PURE__ */ import_jsx_runtime.jsx("meta", {
+			...attrs,
+			suppressHydrationWarning: true
+		});
+		case "link": return /* @__PURE__ */ import_jsx_runtime.jsx("link", {
+			...attrs,
+			precedence: attrs?.precedence ?? (attrs?.rel === "stylesheet" ? "default" : void 0),
+			nonce,
+			suppressHydrationWarning: true
+		});
+		case "style":
+			asset.inlineCss;
+			return /* @__PURE__ */ import_jsx_runtime.jsx("style", {
+				...attrs,
+				dangerouslySetInnerHTML: innerHTML,
+				nonce
+			});
+		case "script": return /* @__PURE__ */ import_jsx_runtime.jsx(Script, {
+			attrs,
+			preventScriptHoist,
+			children
+		});
+		default: return null;
+	}
+}
+function Script({ attrs, children, preventScriptHoist }) {
+	useRouter();
+	useHydrated();
+	const innerHTML = import_react.useMemo(() => children === void 0 ? void 0 : { __html: children }, [children]);
+	const dataScript = typeof attrs?.type === "string" && attrs.type !== "" && attrs.type !== "text/javascript" && attrs.type !== "module";
+	import_react.useEffect(() => {
+		if (dataScript) return;
+		if (attrs?.src) {
+			const link = document.createElement("a");
+			link.href = attrs.src;
+			const normSrc = link.href;
+			for (const el of document.scripts) if (el.src === normSrc) return;
+			const script = document.createElement("script");
+			setScriptAttrs(script, attrs);
+			document.head.appendChild(script);
+			return () => script.remove();
+		}
+		if (typeof children === "string") {
+			const typeAttr = typeof attrs?.type === "string" ? attrs.type : "text/javascript";
+			const nonceAttr = typeof attrs?.nonce === "string" ? attrs.nonce : void 0;
+			for (const el of document.scripts) {
+				if (el.hasAttribute("src")) continue;
+				const sType = el.getAttribute("type") ?? "text/javascript";
+				const sNonce = el.getAttribute("nonce") ?? void 0;
+				if (el.textContent === children && sType === typeAttr && sNonce === nonceAttr) return;
+			}
+			const script = document.createElement("script");
+			script.textContent = children;
+			setScriptAttrs(script, attrs);
+			document.head.appendChild(script);
+			return () => script.remove();
+		}
+	}, [
+		attrs,
+		children,
+		dataScript
+	]);
+	if (attrs?.src) {
+		if (!preventScriptHoist) return /* @__PURE__ */ import_jsx_runtime.jsx("script", {
+			...attrs,
+			suppressHydrationWarning: true
+		});
+		return /* @__PURE__ */ import_jsx_runtime.jsx("script", {
+			...attrs,
+			onLoad: noopScriptHandler,
+			suppressHydrationWarning: true
+		});
+	}
+	if (typeof children === "string") return /* @__PURE__ */ import_jsx_runtime.jsx("script", {
+		...attrs,
+		dangerouslySetInnerHTML: innerHTML,
+		suppressHydrationWarning: true
+	});
+	return null;
+}
+// node_modules/@tanstack/react-router/dist/esm/headContentUtils.js
+function buildTagsFromMatches(router, nonce, matches, assetCrossOrigin) {
+	matches = _getAssetMatches(matches);
+	const routeMeta = matches.map((match) => match.meta).filter((meta) => meta !== void 0);
+	const resultMeta = [];
+	const metaByAttribute = {};
+	let title;
+	for (let i = routeMeta.length - 1; i >= 0; i--) {
+		const metas = routeMeta[i];
+		for (let j = metas.length - 1; j >= 0; j--) {
+			const m = metas[j];
+			if (!m) continue;
+			if (m.title) {
+				if (!title) title = {
+					tag: "title",
+					children: m.title
+				};
+			} else if ("script:ld+json" in m) try {
+				const json = JSON.stringify(m["script:ld+json"]);
+				resultMeta.push({
+					tag: "script",
+					attrs: { type: "application/ld+json" },
+					children: escapeHtml(json)
+				});
+			} catch {}
+			else {
+				const attribute = m.name ?? m.property;
+				if (attribute) {
+					if (metaByAttribute[attribute]) continue;
+					else metaByAttribute[attribute] = true;
+				}
+				resultMeta.push({
+					tag: "meta",
+					attrs: {
+						...m,
+						nonce
+					}
+				});
+			}
+		}
+	}
+	if (title) resultMeta.push(title);
+	if (nonce) resultMeta.push({
+		tag: "meta",
+		attrs: {
+			property: "csp-nonce",
+			content: nonce
+		}
+	});
+	resultMeta.reverse();
+	const constructedLinks = matches.flatMap((match) => match.links ?? []).filter((link) => link !== void 0).map((link) => ({
+		tag: "link",
+		attrs: {
+			...link,
+			nonce
+		}
+	}));
+	const manifest = router.ssr?.manifest;
+	const manifestCssTags = [];
+	if (manifest) {
+		matches.forEach((match) => {
+			(manifest.routes[match.routeId]?.css)?.forEach((link) => {
+				const resolvedLink = resolveManifestCssLink(link);
+				manifestCssTags.push({
+					tag: "link",
+					attrs: {
+						rel: "stylesheet",
+						...resolvedLink,
+						crossOrigin: getAssetCrossOrigin(assetCrossOrigin, "stylesheet") ?? resolvedLink.crossOrigin,
+						suppressHydrationWarning: true,
+						nonce
+					}
+				});
+			});
+		});
+		if (manifest.inlineStyle) manifestCssTags.push({
+			tag: "style",
+			attrs: {
+				...manifest.inlineStyle.attrs,
+				nonce
+			},
+			children: manifest.inlineStyle.children,
+			inlineCss: true
+		});
+	}
+	const preloadLinks = [];
+	if (manifest) matches.forEach((match) => {
+		manifest.routes[match.routeId]?.preloads?.forEach((preload) => {
+			preloadLinks.push({
+				tag: "link",
+				attrs: {
+					...getScriptPreloadAttrs(manifest, preload, assetCrossOrigin),
+					nonce
+				}
+			});
+		});
+	});
+	const styles = matches.flatMap((match) => match.styles ?? []).filter((style) => style !== void 0).map(({ children, ...attrs }) => ({
+		tag: "style",
+		attrs: {
+			...attrs,
+			nonce
+		},
+		children
+	}));
+	const headScripts = matches.flatMap((match) => match.headScripts ?? []).filter((script) => script !== void 0).map(({ children, ...script }) => ({
+		tag: "script",
+		attrs: {
+			...script,
+			nonce
+		},
+		children
+	}));
+	const tags = [];
+	appendUniqueUserTags(tags, resultMeta);
+	tags.push(...preloadLinks);
+	appendUniqueUserTags(tags, constructedLinks);
+	tags.push(...manifestCssTags);
+	appendUniqueUserTags(tags, styles);
+	appendUniqueUserTags(tags, headScripts);
+	return tags;
+}
+/**
+* Build the head/link/meta/script tags from the renderable presented prefix.
+* Used internally by `HeadContent`.
+*/
+var useTags = (assetCrossOrigin) => {
+	const router = useRouter();
+	return buildTagsFromMatches(router, router.options.ssr?.nonce, router.stores.matches.get(), assetCrossOrigin);
+};
+// node_modules/@tanstack/react-router/dist/esm/HeadContent.js
+/**
+* Render route-managed head tags (title, meta, links, styles, head scripts).
+* Place inside the document head of your app shell.
+* @link https://tanstack.com/router/latest/docs/framework/react/guide/document-head-management
+*/
+function HeadContent(props) {
+	const tags = useTags(props.assetCrossOrigin);
+	const nonce = useRouter().options.ssr?.nonce;
+	return /* @__PURE__ */ import_jsx_runtime.jsx(import_jsx_runtime.Fragment, { children: tags.map((tag) => /* @__PURE__ */ import_react.createElement(Asset, {
+		...tag,
+		key: `tsr-meta-${JSON.stringify(tag)}`,
+		nonce
+	})) });
+}
+// node_modules/@tanstack/react-router/dist/esm/Scripts.js
+var routeScriptAttrs = { suppressHydrationWarning: true };
+/**
+* Render body script tags collected from route matches and SSR manifests.
+* During streaming SSR, `<Scripts>` marks where late hydration scripts may
+* begin to be inserted.
+*/
+var Scripts = () => {
+	const router = useRouter();
+	const nonce = router.options.ssr?.nonce;
+	const getParts = (matches) => {
+		const parts = getSsrBodyScriptParts(matches, router.ssr?.manifest, nonce, routeScriptAttrs);
+		for (const script of parts[1]) if (typeof script.attrs?.src === "string") {
+			const scriptWithHoist = script;
+			scriptWithHoist.preventScriptHoist = true;
+		}
+		return parts;
+	};
+	return renderScripts(composeSsrBodyScripts(getParts(router.stores.matches.get()), router.serverSsr?.takeInitialHydrationScriptTags()));
+};
+function renderScripts(scripts) {
+	return /* @__PURE__ */ import_jsx_runtime.jsx(import_jsx_runtime.Fragment, { children: scripts.map((asset, i) => /* @__PURE__ */ import_react.createElement(Asset, {
+		...asset,
+		key: `tsr-scripts-${asset.tag}-${i}`
+	})) });
 }
 // node_modules/react-dom/cjs/react-dom.production.js
 /**
@@ -16317,7 +16315,7 @@ var import_server_node = /* @__PURE__ */ __toESM((/* @__PURE__ */ __commonJSMin(
 	exports.resumeToPipeableStream = s.resumeToPipeableStream;
 	exports.resume = s.resume;
 })))(), 1);
-var fullPattern = " daum[ /]| deusu/|(?:^|[^g])news(?!sapphire)|(?<! channel/|google/)google(?!(?:wv|app|/google| pixel))|(?<! cu)bots?(?:\\b|_)|(?<!cam)scan|(?<!lib)http|-user/|24x7|;\\s\\w+;$|@[a-z][\\w-]+\\.|\\(\\)|\\.com\\b|\\b\\w+/1\\.0;|\\bbw/|\\bdlc\\b|\\bort/|\\bperl\\b|\\btime/|\\||^[<\\(;]|^[\\w \\.\\-\\(?:\\):%]+(?:/v?\\d+(?:\\.\\d+)?(?:\\.\\d{1,10})*?)?(?:,|$)|^[\\w\\-]+/[\\w]+$|^[^ ]{50,}$|^\\d+\\b|^\\w*search\\b|^\\w+/[\\w\\(\\)]*$|^\\w+/\\d\\.\\d\\s\\([\\w@]+\\)$|^active|^ad muncher|^amaya|^apache/|^avsdevicesdk/|^azure|^biglotron|^blackbox exporter|^bot|^clamav[ /]|^claude-code/|^client/|^cobweb/|^codex|^custom|^ddg[_-]android|^discourse|^dispatch/\\d|^downcast/|^duckduckgo|^email|^exodusmovement|^facebook|^getright/|^gozilla/|^hobbit|^hotzonu|^hwcdn/|^igetter/|^jeode/|^jetty/|^jigsaw|^microsoft bits|^movabletype|^mozilla/\\d\\.\\d\\s[\\w\\.-]+$|^mozilla/\\d\\.\\d\\s\\((?:compatible;)?(?:\\s?[\\w\\d-.]+[\\s/]\\d+\\.\\d+)?\\)$|^navermailapp|^netsurf|^offline|^openai|^owler|^php|^postman|^ps_daily/|^python|^rank|^read|^reed|^remove\\.bg/|^rest|^rss|^snapchat|^sora |^space bison|^stape/|^svn|^swcd |^taringa|^thumbor/|^track|^w3c|^webbandit/|^webcopier|^wget|^whatsapp|^wordpress|^xenu link sleuth|^yahoo|^yandex|^zdm/\\d|^zoom marketplace/|abuse|advisor|agent\\b|analyzer|archive|ask jeeves/teoma|attracta|audit|bluecoat drtr|browsex|burpcollaborator|capture|catch|check\\b|checker|chrome-lighthouse|chromeframe|classifier|cloudflare|collapsify\\b|convertify|cookiehubverify/|crawl|cursor/|cypress/|dareboost|datanyze|dejaclick|detect|discovery|dmbrowser|download|exaleadcloudview|feed|firephp|foregenix|functionize|grab|hardenize\\b|headless|hotjar|httrack|hubspot marketing grader|ibisbrowser|infrawatch|insight|inspect|iplabel|java(?!;)|library|linkcheck|linktiger|mail\\.ru/|marketgoo/|measure|monitor\\b|neustar wpm|node\\b|nutch|offbyone|openvas|optimize|pageburst|pagespeed|parser|phantomjs|pingdom|playwright|powermarks|preview|productfinder|prospectingstudio|proxy|ptst[ /]\\d|radar|readable/|retriever|rexx;|rigor|rss\\b|scrape|securityheaders|selenium|server|silktide|sindup/|sogou|sparkler/|speedcurve|spider|splash|statuscake|supercleaner|synapse|synthetic|testlocally|tools|torrent|transcoder|url|validator|virtuoso|wappalyzer|watchtowr|webglance|webkit2png|whatcms/|xtate/";
+var fullPattern = " daum[ /]| deusu/|(?:^|[^g])news(?!sapphire)|(?<! channel/|google/)google(?!(?:wv|app|/google| pixel| tv))|(?<! cu)bots?(?:\\b|_)|(?<!cam)scan|(?<!lib)http|-user/|24x7|;\\s\\w+;$|@[a-z][\\w-]+\\.|\\(\\)|\\.com\\b|\\b\\w+/1\\.0;|\\bbw/|\\bdlc\\b|\\bort/|\\bperl\\b|\\btime/|\\||^[<\\(;]|^[\\w \\.\\-\\(?:\\):%]+(?:/v?\\d+(?:\\.\\d+)?(?:\\.\\d{1,10})*?)?(?:,|$)|^[\\w\\-]+/[\\w]+$|^[^ ]{50,}$|^\\d+\\b|^\\w*search\\b|^\\w+/[\\w\\(\\)]*$|^\\w+/\\d\\.\\d\\s\\([\\w@]+\\)$|^active|^ad muncher|^amaya|^apache/|^avsdevicesdk/|^azure|^biglotron|^blackbox exporter|^bot|^clamav[ /]|^claude-code/|^client/|^cobweb/|^codex|^custom|^ddg[_-]android|^discourse|^dispatch/\\d|^downcast/|^duckduckgo|^email|^exodusmovement|^facebook|^getright/|^gozilla/|^hobbit|^hotzonu|^hwcdn/|^igetter/|^jeode/|^jetty/|^jigsaw|^microsoft bits|^movabletype|^mozilla/\\d\\.\\d\\s[\\w\\.-]+$|^mozilla/\\d\\.\\d\\s\\((?:compatible;)?(?:\\s?[\\w\\d-.]+[\\s/]\\d+\\.\\d+)?\\)$|^navermailapp|^netsurf|^offline|^openai|^owler|^php|^postman|^ps_daily/|^python|^rank|^read|^reed|^remove\\.bg/|^rest|^rss|^snapchat|^sora |^space bison|^stape/|^svn|^swcd |^taringa|^thumbor/|^track|^w3c|^webbandit/|^webcopier|^wget|^whatsapp|^wordpress|^xenu link sleuth|^yahoo|^yandex|^zdm/\\d|^zoom marketplace/|abuse|advisor|agent\\b|analyzer|archive|ask jeeves/teoma|attracta|audit|bluecoat drtr|browsex|burpcollaborator|capture|catch|check\\b|checker|chrome-lighthouse|chromeframe|classifier|cloudflare|collapsify\\b|convertify|cookiehubverify/|crawl|cursor/|cypress/|dareboost|datanyze|dejaclick|detect|discovery|dmbrowser|download|exaleadcloudview|feed|firephp|foregenix|functionize|grab|hardenize\\b|headless|hotjar|httrack|hubspot marketing grader|ibisbrowser|infrawatch|insight|inspect|iplabel|java(?!;)|library|linkcheck|linktiger|mail\\.ru/|marketgoo/|measure|monitor\\b|neustar wpm|node\\b|nutch|offbyone|openvas|optimize|pageburst|pagespeed|parser|phantomjs|pingdom|playwright|powermarks|preview|productfinder|prospectingstudio|proxy|ptst[ /]\\d|radar|readable/|retriever|rexx;|rigor|rss\\b|scrape|securityheaders|selenium|server|silktide|sindup/|sogou|sparkler/|speedcurve|spider|splash|statuscake|supercleaner|synapse|synthetic|testlocally|tools|torrent|transcoder|url|validator|virtuoso|wappalyzer|watchtowr|webglance|webkit2png|whatcms/|xtate/";
 var naivePattern = /bot|crawl|http|lighthouse|scan|search|spider/i;
 var pattern;
 function getPattern() {
@@ -16415,4 +16413,4 @@ var renderRouterToStream = async ({ request, router, responseHeaders, children }
 		throw error;
 	}
 };
-export { SerovalMissingInstanceError as $, INV_SYMBOL_REF as A, createInlineCssPlaceholderAsset as At, SERIALIZED_STREAM_CONSTRUCTOR as B, invariant as Bt, ARRAY_BUFFER_CONSTRUCTOR as C, isSequence as Ct, CONSTANT_VAL as D, sequenceToIterator as Dt, CONSTANT_STRING as E, resolvePlugins as Et, SERIALIZED_ASYNC_ITERATOR_CONSTRUCTOR as F, resolveManifestCssLink as Ft, SYM_ITERATOR as G, isRedirect as Gt, SYMBOL_STRING as H, isDangerousProtocol as Ht, SERIALIZED_ITERATOR_CONSTRUCTOR as I, waitForReason as It, SerovalConflictedNodeIdError as J, require_react as Jt, SYM_TO_STRING_TAG as K, parseRedirect as Kt, SERIALIZED_PROMISE_CONSTRUCTOR as L, _getRenderedMatches as Lt, PROMISE_CONSTRUCTOR as M, getScriptPreloadAttrs as Mt, REFERENCES_KEY as N, getStylesheetHref as Nt, ERROR_CONSTRUCTOR as O, serializeString as Ot, SERIALIZED_ARRAY_BUFFER_CONSTRUCTOR as P, resolveManifestAssetLink as Pt, SerovalMalformedNodeError as Q, SERIALIZED_PROMISE_FAILURE as R, dehydrateSsrMatchId as Rt, require_jsx_runtime as S, isLiveStream as St, BIG_INT_TYPED_ARRAY_CONSTRUCTOR_STRING as T, isWellKnownSymbol as Tt, SYM_ASYNC_ITERATOR as U, isPromise as Ut, SYMBOL_REF as V, decodePath as Vt, SYM_IS_CONCAT_SPREADABLE as W, rootRouteId as Wt, SerovalDeserializationError as X, SerovalDepthLimitError as Y, SerovalError as Z, createRootRoute as _, getPlainObjectPlugins as _t, isSsrResponse as a, SerovalUnsupportedNodeError as at, useNavigate as b, getReferenceID as bt, createHydrationScripts as c, TEMPORAL_TYPE_NAME as ct, HeadContent as d, createPlugin as dt, SerovalMissingPluginError as et, RouterProvider as f, createSequence as ft, createFileRoute as g, getBigIntTypedArrayTag as gt, lazyRouteComponent as h, deserializeString as ht, disposeSsrResponse as i, SerovalStreamOutputError as it, OpaqueReference as j, createInlineCssStyleAsset as jt, ERROR_CONSTRUCTOR_STRING as k, streamToAsyncIterable as kt, GLOBAL_TSR as l, TYPED_ARRAY_CONSTRUCTOR as lt, Outlet as m, createStream as mt, bindSsrResponseToRequest as n, SerovalPluginValidationError as nt, normalizeSsrResponse as o, SerovalUnsupportedTypeError as ot, createRouter as p, createSequenceFromIterable as pt, SerovalBase64LimitError as q, isNotFound as qt, defineHandlerCallback as r, SerovalSerializationError as rt, stripSsrResponseBody as s, Stream as st, renderRouterToStream as t, SerovalParserError as tt, Scripts as u, TYPED_ARRAY_CONSTRUCTOR_STRING as ut, Link as v, getProdMessage as vt, BIG_INT_TYPED_ARRAY_CONSTRUCTOR as w, isStream as wt, useRouter as x, getTypedArrayTag as xt, Navigate as y, getReference as yt, SERIALIZED_PROMISE_SUCCESS as z, createSieveCache as zt };
+export { SerovalMalformedNodeError as $, ERROR_CONSTRUCTOR_STRING as A, streamToAsyncIterable as At, SERIALIZED_PROMISE_SUCCESS as B, isDangerousProtocol as Bt, GLOBAL_TSR as C, isLiveStream as Ct, CONSTANT_STRING as D, resolvePlugins as Dt, BIG_INT_TYPED_ARRAY_CONSTRUCTOR_STRING as E, isWellKnownSymbol as Et, SERIALIZED_ARRAY_BUFFER_CONSTRUCTOR as F, resolveManifestAssetLink as Ft, SYM_IS_CONCAT_SPREADABLE as G, rootRouteId as Gt, SYMBOL_REF as H, waitForReason as Ht, SERIALIZED_ASYNC_ITERATOR_CONSTRUCTOR as I, resolveManifestCssLink as It, SerovalBase64LimitError as J, isNotFound as Jt, SYM_ITERATOR as K, isRedirect as Kt, SERIALIZED_ITERATOR_CONSTRUCTOR as L, createSieveCache as Lt, OpaqueReference as M, createInlineCssStyleAsset as Mt, PROMISE_CONSTRUCTOR as N, getScriptPreloadAttrs as Nt, CONSTANT_VAL as O, sequenceToIterator as Ot, REFERENCES_KEY as P, getStylesheetHref as Pt, SerovalError as Q, SERIALIZED_PROMISE_CONSTRUCTOR as R, invariant as Rt, createHydrationScripts as S, getTypedArrayTag as St, BIG_INT_TYPED_ARRAY_CONSTRUCTOR as T, isStream as Tt, SYMBOL_STRING as U, _getRenderedMatches as Ut, SERIALIZED_STREAM_CONSTRUCTOR as V, isPromise as Vt, SYM_ASYNC_ITERATOR as W, dehydrateSsrMatchId as Wt, SerovalDepthLimitError as X, SerovalConflictedNodeIdError as Y, SerovalDeserializationError as Z, defineHandlerCallback as _, getBigIntTypedArrayTag as _t, createRouter as a, SerovalStreamOutputError as at, normalizeSsrResponse as b, getReference as bt, createFileRoute as c, Stream as ct, Navigate as d, TYPED_ARRAY_CONSTRUCTOR_STRING as dt, SerovalMissingInstanceError as et, useNavigate as f, createPlugin as ft, bindSsrResponseToRequest as g, deserializeString as gt, require_react as h, createStream as ht, RouterProvider as i, SerovalSerializationError as it, INV_SYMBOL_REF as j, createInlineCssPlaceholderAsset as jt, ERROR_CONSTRUCTOR as k, serializeString as kt, createRootRoute as l, TEMPORAL_TYPE_NAME as lt, require_jsx_runtime as m, createSequenceFromIterable as mt, Scripts as n, SerovalParserError as nt, Outlet as o, SerovalUnsupportedNodeError as ot, useRouter as p, createSequence as pt, SYM_TO_STRING_TAG as q, parseRedirect as qt, HeadContent as r, SerovalPluginValidationError as rt, lazyRouteComponent as s, SerovalUnsupportedTypeError as st, renderRouterToStream as t, SerovalMissingPluginError as tt, Link as u, TYPED_ARRAY_CONSTRUCTOR as ut, disposeSsrResponse as v, getPlainObjectPlugins as vt, ARRAY_BUFFER_CONSTRUCTOR as w, isSequence as wt, stripSsrResponseBody as x, getReferenceID as xt, isSsrResponse as y, getProdMessage as yt, SERIALIZED_PROMISE_FAILURE as z, decodePath as zt };

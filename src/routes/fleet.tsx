@@ -50,6 +50,7 @@ function FleetPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const { t } = useI18n();
+  const selectedLoc = data.locations.find((l) => l.id === search.location) ?? data.locations[0];
   const set = (patch: Partial<FleetSearch>) => {
     void navigate({ to: "/fleet", search: { ...search, ...patch } });
   };
@@ -58,12 +59,29 @@ function FleetPage() {
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-12">
         <form className="space-y-3 lg:col-span-3" onSubmit={(e) => e.preventDefault()}>
           <label className="block text-sm">
-            <span className="mb-1 block text-mist">{t("Desk")}</span>
-            <select className="h-11 w-full border border-line bg-paper px-3" value={search.location} onChange={(e) => set({ location: e.target.value })}>
+            <span className="mb-1 block text-mist">{t("Collection / delivery city")}</span>
+            <select
+              className="h-11 w-full border border-line bg-paper px-3"
+              value={search.location}
+              onChange={(e) => {
+                const next = data.locations.find((l) => l.id === e.target.value);
+                set({ location: e.target.value, fulfillment: next?.is_hub ? "self" : "doorstep" });
+              }}
+            >
               <option value="">{t("Any")}</option>
-              {data.locations.map((l) => <option key={l.id} value={l.id}>{l.city} — {l.name}</option>)}
+              {data.locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.city} — {l.is_hub ? t("Free collection in Coimbatore") : `${l.distance_km} km (${l.transit_hours}h)`}
+                </option>
+              ))}
             </select>
           </label>
+          {selectedLoc && !selectedLoc.is_hub ? (
+            <p className="border border-line bg-platinum p-2.5 text-xs text-mist">
+              {selectedLoc.city}: {selectedLoc.distance_km} km ({selectedLoc.transit_hours} h {t("Road-time block")} each way) ·{" "}
+              {inr(selectedLoc.distance_km * data.policy.delivery_rate_per_km_paise)} each way (out + back)
+            </p>
+          ) : null}
           <label className="block text-sm">
             <span className="mb-1 block text-mist">{t("Pickup")}</span>
             <input className="h-11 w-full border border-line bg-paper px-3" type="datetime-local" value={isoToIstLocal(data.window.pickup)} onChange={(e) => set({ pickup: istLocalToIso(e.target.value) })} />
@@ -89,9 +107,22 @@ function FleetPage() {
                   <p className="tabular-nums text-sm">{t("From")} {inr(car.dailyPaise)}</p>
                 </div>
                 <p className="mt-1 text-sm capitalize text-mist">{t(titleCase(car.category))} · {t(titleCase(car.transmission))} · {t(titleCase(car.fuel))} · {car.seats} {t("Seats")}</p>
+                <p className="mt-2 text-xs text-mist">{car.includedKmPerDay} km/24h · {t("Extra kilometre")} {inr(car.extraKmPaise)} · {t("Deposit")} {inr(car.depositPaise)}</p>
                 <p className="mt-3 max-w-lg text-sm">{car.blurb}</p>
                 <p className="mt-3 text-sm">{car.available > 0 ? `${car.available} ${t("Available")}` : t("None free")}</p>
-                <Link className={`${primaryBtn} mt-4`} to="/cars/$slug" params={{ slug: car.slug }} search={{ ...search, location: search.location || data.locations[0]?.id || "", coupon: "" }}>{t("Reserve")}</Link>
+                <Link
+                  className={`${primaryBtn} mt-4`}
+                  to="/cars/$slug"
+                  params={{ slug: car.slug }}
+                  search={{
+                    ...search,
+                    location: search.location || data.locations[0]?.id || "",
+                    fulfillment: (selectedLoc?.is_hub ?? true) ? "self" : "doorstep",
+                    coupon: "",
+                  }}
+                >
+                  {t("Reserve")}
+                </Link>
               </div>
             </article>
           ))}

@@ -1,20 +1,20 @@
 import "../_runtime.mjs";
 import { t as __exportAll } from "./rolldown-runtime-D3KUYPsf.mjs";
-import { a as mergeHeaders, c as splitSetCookieString, d as toCrossJSONStream, h as createSerializationAdapter, i as defaultSerovalDeserializerPlugins, l as makeSerovalPlugin, n as getNormalizedURL, o as parseSetCookie, r as createRawStreamRPCPlugin, s as serialize, t as attachRouterServerSsrUtils, u as toCrossJSONAsync } from "../_libs/@tanstack/router-core+[...].mjs";
-import { Bt as invariant, Ft as resolveManifestCssLink, Gt as isRedirect, Ht as isDangerousProtocol, It as waitForReason, Jt as require_react, Kt as parseRedirect, Lt as _getRenderedMatches, Mt as getScriptPreloadAttrs, Nt as getStylesheetHref, Pt as resolveManifestAssetLink, S as require_jsx_runtime, Ut as isPromise, Wt as rootRouteId, a as isSsrResponse, f as RouterProvider, i as disposeSsrResponse, n as bindSsrResponseToRequest, o as normalizeSsrResponse, qt as isNotFound, r as defineHandlerCallback, s as stripSsrResponseBody, t as renderRouterToStream } from "../_libs/@tanstack/react-router+[...].mjs";
+import { a as mergeHeaders, c as toCrossJSONStream, f as createSerializationAdapter, h as splitSetCookieString, i as defaultSerovalDeserializerPlugins, m as serialize, n as getNormalizedURL, o as makeSerovalPlugin, p as parseSetCookie, r as createRawStreamRPCPlugin, s as toCrossJSONAsync, t as attachRouterServerSsrUtils } from "../_libs/@tanstack/router-core+[...].mjs";
+import { Bt as isDangerousProtocol, Ft as resolveManifestAssetLink, Gt as rootRouteId, Ht as waitForReason, It as resolveManifestCssLink, Jt as isNotFound, Kt as isRedirect, Nt as getScriptPreloadAttrs, Pt as getStylesheetHref, Rt as invariant, Ut as _getRenderedMatches, Vt as isPromise, _ as defineHandlerCallback, b as normalizeSsrResponse, g as bindSsrResponseToRequest, h as require_react, i as RouterProvider, m as require_jsx_runtime, qt as parseRedirect, t as renderRouterToStream, v as disposeSsrResponse, x as stripSsrResponseBody, y as isSsrResponse } from "../_libs/@tanstack/react-router+[...].mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { t as fromJSON } from "../_libs/seroval.mjs";
 import { n as createServerHistory } from "../_libs/tanstack__history.mjs";
 require_react();
 var import_jsx_runtime = require_jsx_runtime();
 function StartServer(props) {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RouterProvider, { router: props.router });
+	return /* @__PURE__ */ import_jsx_runtime.jsx(RouterProvider, { router: props.router });
 }
 var defaultStreamHandler = defineHandlerCallback(({ request, router, responseHeaders }) => renderRouterToStream({
 	request,
 	router,
 	responseHeaders,
-	children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StartServer, { router })
+	children: /* @__PURE__ */ import_jsx_runtime.jsx(StartServer, { router })
 }));
 function getSetCookieValues(headers) {
 	const headersWithSetCookie = headers;
@@ -521,7 +521,7 @@ function getSerializedResponseState() {
 * the dev styles URL for route-scoped CSS collection.
 */
 async function getStartManifest(matchedRoutes) {
-	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-tMuSdnbQ.mjs");
+	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-DculrJpm.mjs");
 	const startManifest = tsrStartManifest();
 	let routes = startManifest.routes;
 	routes[rootRouteId];
@@ -543,223 +543,239 @@ async function getStartManifest(matchedRoutes) {
 var manifest = {
 	"004ebdabcd050d8d7644c170cd649ae9a958e9931e644cdd19f2d1610419a2c5": {
 		functionName: "mySupport_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"007c224972c02c76593bd4ce473abfd94b7fac96351ca348bf1e3066bcfdf9a2": {
 		functionName: "markRefund_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"04aaf1d5a16a6e022103212b246b367ef1c368b32f7aab5fcb45e4f70d1af9a3": {
 		functionName: "createDeskBooking_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"058d6772306c008096d09d8412efe24329a9524f881d8b5904e2e90e4aa03315": {
 		functionName: "getHome_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"0679b501940db230717f480ed094d964327c2c118c2b691e9c81e688ab93f0a1": {
 		functionName: "settleBooking_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"087adbd5558097d93786b317c08925a247947fbd2d5d8ec042c134d32f7b2d79": {
 		functionName: "opsCustomers_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"089f49d07004b5477e34c200d8abf54ed4529b7ae8a0fd743bed52d56435c673": {
 		functionName: "finishMaintenance_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"0edb17d8baa316d764ec4fda886e640596bb8fc98f9793f0c81560807f4bb44f": {
 		functionName: "exportLedger_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"1391971083551d2eacdc5f23d4e83e4b30388bbe3983140d80df043c624df786": {
 		functionName: "opsFleet_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"16051bfa0c5664b8b90106599c30479891daa34d02ad127e17913a7d278b8179": {
 		functionName: "capturePayment_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"17ee51860c23a157fb48e1453433be8ad9901336b7170acba9c4ad3c5e617bb9": {
 		functionName: "requestExtension_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
+	},
+	"18a74e79752cb530c9b9a4cef981b9cd73cbfa012628a15c7dd90cefcd37dc10": {
+		functionName: "recordChallan_createServerFn_handler",
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"19633d9b9482d705e182fa22ca768422bc8ed2511d630b011b70d547af452d72": {
 		functionName: "getOpsAccess_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"1bd847813842d48a3eaa71831176fdc97eda307d72394e9c09ec4709bc4e5238": {
 		functionName: "saveSeason_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"25e411af6fe4eca61c939c8da6f2229f0131ce6d1a528b36ce9381623151e088": {
 		functionName: "reassignVehicle_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"28c5b31d6b7b88cff0ca2c25353d1992f5f7604821d8d0b72101dad47929fe88": {
 		functionName: "markNotificationsRead_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"29276a423b91b321cd41d9b9fc9dbafa5d66a05b0ef1796b15cf78ea313d5ae2": {
 		functionName: "savePolicies_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"2ec9c1909e8c7ca3fbc4b630fc41d0230c50e67ff360e9f507883a6693268c29": {
 		functionName: "recordHandover_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"2fb9da4d6af6d61b0b3b95e8ee661e5b2d86520ebe07bd8c586efff1f32c5d34": {
 		functionName: "getCar_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"30b05d31b449ccc6a3028f5522d9ba3cc5d9dc2e03598e1e6fd146ad49df5d07": {
 		functionName: "reopenPayment_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"32bf4212d67d21d370a67ed556aa6d28d15a1477b331616c4b01aaf513faefd6": {
 		functionName: "savePrices_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"3f6ebe1aa50cc8d8841ed7e64d6d2c871aa867315e7ff0a58df41eed2102986c": {
 		functionName: "opsBooking_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"47b904a92afd51edc33991c81e501952053203a28e3efcbf74c8a934c6d60681": {
 		functionName: "uploadDocument_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"54692eb6e27c24de4836b81e73526eebac5770ce7a88313ef4e61c4cbcb18ccc": {
 		functionName: "recordReturn_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"5b0eb872d746b4e940b2b8305487142541c4703e3809757df01fcc95834dbf04": {
 		functionName: "markPreparing_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"5b27fac2e05c3580219e640dc199f7e072d9fdecaa5b497df9697ccb3a2f5542": {
 		functionName: "setInvite_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"5df7b3518374f78bdf2d2b1898c9bcb98b9af73e9ce32eb967db2d252b34f330": {
 		functionName: "failPayment_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"6683b0dbe5c561373da4c9040790cc036c48ac6be15222acbd7a11599bce6aca": {
 		functionName: "requestReturn_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"677cd01a2e4291bc6158c4cb040a863648a85286a02456a10c15666939cbe220": {
 		functionName: "decideExtension_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"69762d99972238e5a2652a500a017230a99fede6c42539c3cf95ed43f5861781": {
 		functionName: "saveProfile_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
+	},
+	"6ed6c5b559584e673aae9ec0e83d46f55ad3f2595735ce16e49b67d56fede883": {
+		functionName: "readInspectionPhoto_createServerFn_handler",
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"702aecbb5b55251e67bf0e210e3d93510950229d51ea403a75716de4f0c2d4e1": {
 		functionName: "saveLocation_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"705c9b6a80451163bf5134f860e1ab4372953a438d862059ec1b2e11f7082568": {
 		functionName: "deskHandover_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"75261ede7d10b36e2ae1c9df8f615efe77d1572af2fed35d55d6732254469aea": {
 		functionName: "setVehicleStatus_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"828171567614c7a32a67244fce24b2105c7d58fa6d226b883dfb143431a55a37": {
 		functionName: "saveCoupon_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"82a30ae7e39786cdc704660c72e4c4afa3f68850fbfae519950a8cf0a5cdee53": {
 		functionName: "opsCancel_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"89e41f9f220551ad4336b2c178c326bebf5939c1c23de4635811f1ce0b745ca8": {
 		functionName: "addMaintenance_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"8db0130c7c4ac77cb458b604ae46deda20c49ee52dc469e500c8c595da2de905": {
 		functionName: "reviewDocument_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"8e21302cfeff09404385bf97acd44102783550c5bf5a505c65fc7db5dbcb6de3": {
 		functionName: "claimDesk_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"9676a9bb948920011d6e0533e780063ed8eced306d13f28759c6c5d09fd8ecbc": {
 		functionName: "getPolicies_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
+	},
+	"9aa219b671e0caf2e4be477d051f864401f6d2d634c1f2828a9150035e05932e": {
+		functionName: "confirmSettlementPayment_createServerFn_handler",
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"a5c425be030033747e7de6a5b3f85ddc6bacde750e6558b1339c5b7c0ac40f31": {
 		functionName: "searchFleet_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"a81608a1f63b8227f53b43d496b82c838f55f1329605bfaa5a22e87c22af8c07": {
 		functionName: "confirmHandover_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"a8e0da026c47fff3848b0cee99da1ea61d212fdaf6b2bd7f8d825a6355a3c9fd": {
 		functionName: "createReservation_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"b52cec91db6a8c97d6a311ced26810a5e0231ac3ee5b6116b03a53dcfbd1b5db": {
 		functionName: "replySupport_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"bc8c82338de3cacce50c33fefa2af51b0769bbb23ccf80bcca3517f4e469c954": {
 		functionName: "opsOverview_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"c5a309202bb150c5574c562c4ddc7965a2dc2195415cd10bc92c1effcc37b15d": {
 		functionName: "addVehicle_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"ca58d1b0225825e4dc83f3f63d15baf8d6cfb8b28ee65711b8a2d3b6cd345eb7": {
 		functionName: "addModelImage_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"cd2a769a9cc46c6d8b12da089157710a2c545b4ca991631b26690d5475f7c9d7": {
 		functionName: "getAccount_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
+	},
+	"d0183218119815af6369e5c16638f6913afd9c703b34649ff958a16be2879c06": {
+		functionName: "uploadAccidentPhoto_createServerFn_handler",
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"d14e34853ac9e0ee70cc2c9c4fa3451f7affe89dad0afa88b504ecec6043bb2f": {
 		functionName: "opsBookings_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"d32ef4f6fbd03d8523bcfaf22d318c4ba1965cbb4c18538c0f5a003419e9d12c": {
 		functionName: "submitPaymentReference_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"da566a70255ccde075acde4160414c0c4b795da491be2c6db43f2b6d85b114e0": {
 		functionName: "readDocument_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"db4aac9e03b20782e0d82fd0384c73db217fa8da121d2c3ca1811c753dbfbb7b": {
 		functionName: "createSupport_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"e548ebcd9a8ec44c56c95dc9a9c17d38fd3eae32242f568961e0e1b2d3b61c4a": {
 		functionName: "opsSupport_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"e77d73ec16397286f9e610241103428487a467d1bc4029ca8e6b2af61bf633a1": {
 		functionName: "addReview_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"f2ea17e2c820088e2197a226a5325125a944786441c2b336fdff9e58585669f0": {
 		functionName: "cancelMyBooking_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"f510bb486753f231c22e12931085dcc353b2f6dbcd7103db6a44a3166b9ce787": {
 		functionName: "getMyBooking_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	},
 	"fcb624dd4362e246ff0f3354e137d43f9d5c95a6a1b0e56c5dedf89cc4be4300": {
 		functionName: "opsCatalog_createServerFn_handler",
-		importer: () => import("./api-Byj3VLDF.mjs")
+		importer: () => import("./api-Bg_5ZnH0.mjs")
 	}
 };
 async function getServerFnById(id, access) {
@@ -2246,7 +2262,7 @@ var getBaseManifest = getProdBaseManifest;
 var createEarlyHintsForRequest = createEarlyHintsCollector;
 async function loadEntries() {
 	const [routerEntry, startEntry, pluginAdapters] = await Promise.all([
-		import("./router-DZ4O3LqS.mjs").then((n) => n.t),
+		import("./router-B9lJB_MI.mjs").then((n) => n.t),
 		import("./start-COmmreO7.mjs"),
 		import("./empty-plugin-adapters-CeyhLWeJ.mjs")
 	]);
@@ -2267,9 +2283,8 @@ var ROUTER_BASEPATH = "/";
 var SERVER_FN_BASE = "/_serverFn/";
 var IS_PRERENDERING = process.env.TSS_PRERENDERING === "true";
 var IS_SHELL_ENV = process.env.TSS_SHELL === "true";
-var IS_DEV = false;
-var ERR_NO_RESPONSE = IS_DEV ? `It looks like you forgot to return a response from your server route handler. If you want to defer to the app router, make sure to have a component set in this route.` : "Internal Server Error";
-var ERR_NO_DEFER = IS_DEV ? `You cannot defer to the app router if there is no component defined on this route.` : "Internal Server Error";
+var ERR_NO_RESPONSE = "Internal Server Error";
+var ERR_NO_DEFER = "Internal Server Error";
 function throwRouteHandlerError() {
 	throw new Error(ERR_NO_RESPONSE);
 }

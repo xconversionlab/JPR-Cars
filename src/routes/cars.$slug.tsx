@@ -49,6 +49,8 @@ function CarPage() {
   const navigate = useNavigate();
   const { t } = useI18n();
   const [photo, setPhoto] = useState(0);
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [key] = useState(() => crypto.randomUUID());
@@ -83,6 +85,12 @@ function CarPage() {
             <Cell k="Week" v={inr(data.model.rates.weeklyPaise)} />
             <Cell k="Month" v={inr(data.model.rates.monthlyPaise)} />
           </dl>
+          <ul className="mt-4 space-y-1 border-t border-line pt-4 text-xs text-mist">
+            <li>{data.model.rates.includedKmPerDay} km/24h · {t("Extra kilometre")} {inr(data.model.rates.extraKmPaise)} · {t("Deposit")} {inr(data.model.depositPaise)}</li>
+            <li>{t("Fuel notice")}: {t("Fuel must be returned at the handover level. Otherwise refill cost plus")} {inr(data.policy.fuel_service_fee_paise)} {t("applies.")}</li>
+            <li>{t("Speed limit")}: {data.policy.speed_limit_kmh} km/h ({data.policy.speed_limit_kmh + 1}–{data.policy.speed_tier1_max_kmh} km/h: {inr(data.policy.speed_tier1_fee_paise)}; &gt;{data.policy.speed_tier1_max_kmh} km/h: {inr(data.policy.speed_tier2_fee_paise)})</li>
+            <li>{t("Cabin and cleaning")}: No smoking, no alcohol, no pets. {t("All traffic challans during the hire period belong to the customer, including challans notified after return.")}</li>
+          </ul>
           {loc ? (
             <div className="mt-8">
               <h2 className="text-sm text-mist">{loc.name}, {loc.city}</h2>
@@ -102,11 +110,29 @@ function CarPage() {
           <h2 className="font-serif text-2xl">{t("Price breakdown")}</h2>
           <div className="mt-4 space-y-3">
             <label className="block text-sm">
-              <span className="mb-1 block text-mist">{t("Desk")}</span>
-              <select className="h-11 w-full border border-line bg-paper px-3" value={search.location || data.window.location} onChange={(e) => set({ location: e.target.value })}>
-                {data.locations.map((l) => <option key={l.id} value={l.id}>{l.city} — {l.name}</option>)}
+              <span className="mb-1 block text-mist">{t("Collection / delivery city")}</span>
+              <select
+                className="h-11 w-full border border-line bg-paper px-3"
+                value={search.location || data.window.location}
+                onChange={(e) => {
+                  const next = data.locations.find((l) => l.id === e.target.value);
+                  set({ location: e.target.value, fulfillment: next?.is_hub ? "self" : "doorstep" });
+                }}
+              >
+                {data.locations.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.city} — {l.is_hub ? t("Free collection in Coimbatore") : `${l.distance_km} km · ${inr(l.distance_km * data.policy.delivery_rate_per_km_paise)} each way`}
+                  </option>
+                ))}
               </select>
             </label>
+            {loc ? (
+              <p className="border border-line bg-paper p-2.5 text-xs text-mist">
+                {loc.is_hub
+                  ? `${t("Free collection in Coimbatore")} (${loc.address}).`
+                  : `${t("Driven from Coimbatore")} (${loc.distance_km} km · ${loc.transit_hours} h ${t("Road-time block")} each way). ${inr(data.policy.delivery_rate_per_km_paise)}/km billed out and back.`}
+              </p>
+            ) : null}
             <label className="block text-sm">
               <span className="mb-1 block text-mist">{t("Pickup")}</span>
               <input type="datetime-local" className="h-11 w-full border border-line bg-paper px-3" value={isoToIstLocal(data.window.pickup)} onChange={(e) => set({ pickup: istLocalToIso(e.target.value) })} />
@@ -120,9 +146,29 @@ function CarPage() {
               <button type="button" className={search.kmPlan === "unlimited" ? primaryBtn : "h-11 border border-line"} onClick={() => set({ kmPlan: "unlimited" })}>{t("Unlimited kilometres")}</button>
               <button type="button" className={search.fuelPlan === "exclusive" ? primaryBtn : "h-11 border border-line"} onClick={() => set({ fuelPlan: "exclusive" })}>{t("Fuel excluded")}</button>
               <button type="button" className={search.fuelPlan === "inclusive" ? primaryBtn : "h-11 border border-line"} onClick={() => set({ fuelPlan: "inclusive" })}>{t("Fuel included")}</button>
-              <button type="button" className={search.fulfillment === "self" ? primaryBtn : "h-11 border border-line"} onClick={() => set({ fulfillment: "self" })}>{t("Self pickup")}</button>
-              <button type="button" className={search.fulfillment === "doorstep" ? primaryBtn : "h-11 border border-line"} onClick={() => set({ fulfillment: "doorstep" })}>{t("Doorstep")}</button>
             </div>
+            {loc && !loc.is_hub ? (
+              <label className="block text-sm">
+                <span className="mb-1 block text-mist">{t("Delivery address")} ({loc.city})</span>
+                <input
+                  className="h-11 w-full border border-line bg-paper px-3"
+                  value={deliveryAddress}
+                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                  placeholder={`Doorstep handover address in ${loc.city}`}
+                  required
+                />
+              </label>
+            ) : null}
+            <label className="block text-sm">
+              <span className="mb-1 block text-mist">{t("Contact phone")}</span>
+              <input
+                type="tel"
+                className="h-11 w-full border border-line bg-paper px-3"
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+                placeholder="+91 98..."
+              />
+            </label>
             <label className="block text-sm">
               <span className="mb-1 block text-mist">{t("Coupon")}</span>
               <input className="h-11 w-full border border-line bg-paper px-3 uppercase" value={search.coupon} onChange={(e) => set({ coupon: e.target.value.toUpperCase() })} placeholder="ROAD10" />
@@ -151,6 +197,10 @@ function CarPage() {
               className={`${primaryBtn} mt-4 w-full`}
               disabled={busy || !data.quote || data.available < 1}
               onClick={() => {
+                if (loc && !loc.is_hub && deliveryAddress.trim().length < 5) {
+                  setError(`Enter a full delivery address in ${loc.city}.`);
+                  return;
+                }
                 setBusy(true);
                 setError("");
                 void createReservation({
@@ -158,8 +208,11 @@ function CarPage() {
                     ...search,
                     slug,
                     location: search.location || data.window.location,
+                    fulfillment: loc?.is_hub ? "self" : "doorstep",
                     pickup: data.window.pickup,
                     returnAt: data.window.returnAt,
+                    deliveryAddress,
+                    contactPhone,
                     idempotencyKey: key,
                   },
                 })

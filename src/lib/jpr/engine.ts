@@ -20,6 +20,14 @@ export type Policy = {
   cancel_fee_pct_after_start: number;
   late_per_hour_paise: number;
   fuel_short_per_10pct_paise: number;
+  fuel_service_fee_paise: number;
+  delivery_rate_per_km_paise: number;
+  default_deposit_paise: number;
+  speed_limit_kmh: number;
+  speed_tier1_max_kmh: number;
+  speed_tier1_fee_paise: number;
+  speed_tier2_fee_paise: number;
+  cleaning_fee_paise: number;
   reservation_hold_minutes: number;
   payment_hold_hours: number;
   max_days: number;
@@ -63,6 +71,10 @@ export type Quote = {
   includedKm: number | null;
   extraKmPaise: number;
   weekendSurchargePct: number;
+  isHub?: boolean;
+  distanceKm?: number;
+  transitHours?: number;
+  deliveryRatePerKmPaise?: number;
 };
 
 const IST = 5.5 * 60 * 60 * 1000;
@@ -126,6 +138,14 @@ const NUM_KEYS = [
   "cancel_fee_pct_after_start",
   "late_per_hour_paise",
   "fuel_short_per_10pct_paise",
+  "fuel_service_fee_paise",
+  "delivery_rate_per_km_paise",
+  "default_deposit_paise",
+  "speed_limit_kmh",
+  "speed_tier1_max_kmh",
+  "speed_tier1_fee_paise",
+  "speed_tier2_fee_paise",
+  "cleaning_fee_paise",
   "reservation_hold_minutes",
   "payment_hold_hours",
   "max_days",
@@ -157,6 +177,9 @@ export function computeQuote(input: {
   price: PriceRow;
   depositPaise: number;
   deliveryFeePaise: number;
+  isHub: boolean;
+  distanceKm: number;
+  transitHours: number;
   fulfillment: "doorstep" | "self";
   kmPlan: "fixed" | "unlimited";
   fuelPlan: "inclusive" | "exclusive";
@@ -249,8 +272,14 @@ export function computeQuote(input: {
     couponCode = input.coupon.code;
   }
 
-  const delivery = input.fulfillment === "doorstep" ? input.deliveryFeePaise : 0;
-  const collection = input.fulfillment === "doorstep" ? input.deliveryFeePaise : 0;
+  // Coimbatore hub collection is free; outstation deliveries pay published charge out and back.
+  const eachWayPaise = input.isHub
+    ? 0
+    : input.distanceKm > 0
+      ? input.distanceKm * input.policy.delivery_rate_per_km_paise
+      : input.deliveryFeePaise;
+  const delivery = eachWayPaise;
+  const collection = eachWayPaise;
   const taxable = rental - discount + delivery + collection;
   const gstPaise = Math.round(taxable * (input.policy.gst_pct / 100));
   const rentTotal = taxable + gstPaise;
@@ -280,6 +309,10 @@ export function computeQuote(input: {
     includedKm: input.kmPlan === "unlimited" ? null : input.price.included_km_per_day * billingDays,
     extraKmPaise: input.price.extra_km_paise,
     weekendSurchargePct: input.price.weekend_surcharge_pct,
+    isHub: input.isHub,
+    distanceKm: input.distanceKm,
+    transitHours: input.transitHours,
+    deliveryRatePerKmPaise: input.policy.delivery_rate_per_km_paise,
   };
 }
 
@@ -306,13 +339,23 @@ export function cancellationAmounts(input: {
 
 export function settlementAmounts(input: {
   quote: Quote;
+  dailyPaise: number;
   scheduledReturn: Date;
   actualReturn: Date;
   startOdometer: number;
   endOdometer: number;
   startFuel: number;
   endFuel: number;
+  fuelRefillPaise: number;
+  fastagPaise: number;
+  overspeed126Count: number;
+  overspeed136Count: number;
+  dirtyReturned: boolean;
+  cleaningPaise: number;
   damagePaise: number;
+  downtimeDays: number;
+  challanPaise: number;
+  otherPaise: number;
   policy: Policy;
 }) {
   if (input.endOdometer < input.startOdometer) {
@@ -325,13 +368,68 @@ export function settlementAmounts(input: {
   const lateMs = input.actualReturn.getTime() - input.scheduledReturn.getTime();
   const lateHours = lateMs > 0 ? Math.ceil(lateMs / 3_600_000) : 0;
   const latePaise = lateHours * input.policy.late_per_hour_paise;
-  const fuelDrop = Math.max(0, input.startFuel - input.endFuel);
-  const fuelSteps = Math.ceil(fuelDrop / 10);
-  const fuelPaise = input.quote.lines.some((l) => l.code === "fuel") ? 0 : fuelSteps * input.policy.fuel_short_per_10pct_paise;
+
+  const fuelInclusive = input.quote.lines.some((l) => l.code === "fuel");
+  const fuelShort = !fuelInclusive && (input.endFuel < input.startFuel || input.fuelRefillPaise > 0);
+  const fuelRefillPaise = fuelShort ? Math.max(0, Math.round(input.fuelRefillPaise)) : 0;
+  const fuelServiceFeePaise = fuelShort ? input.policy.fuel_service_fee_paise : 0;
+  const fuelPaise = fuelRefillPaise + fuelServiceFeePaise;
+
+  const fastagPaise = Math.max(0, Math.round(input.fastagPaise));
+  const overspeed126Count = Math.max(0, Math.round(input.overspeed126Count));
+  const overspeed136Count = Math.max(0, Math.round(input.overspeed136Count));
+  const overspeedPaise =
+    overspeed126Count * input.policy.speed_tier1_fee_paise +
+    overspeed136Count * input.policy.speed_tier2_fee_paise;
+
+  const cleaningPaise = input.dirtyReturned
+    ? input.cleaningPaise > 0
+      ? Math.round(input.cleaningPaise)
+      : input.policy.cleaning_fee_paise
+    : Math.max(0, Math.round(input.cleaningPaise));
+
   const damagePaise = Math.max(0, Math.round(input.damagePaise));
-  const charges = extraKmPaise + latePaise + fuelPaise + damagePaise;
+  const downtimeDays = Math.max(0, Math.round(input.downtimeDays));
+  const downtimePaise = downtimeDays * Math.max(0, Math.round(input.dailyPaise));
+  const challanPaise = Math.max(0, Math.round(input.challanPaise));
+  const otherPaise = Math.max(0, Math.round(input.otherPaise));
+
+  const charges =
+    extraKmPaise +
+    latePaise +
+    fuelPaise +
+    fastagPaise +
+    overspeedPaise +
+    cleaningPaise +
+    damagePaise +
+    downtimePaise +
+    challanPaise +
+    otherPaise;
+
   const deposit = input.quote.depositPaise;
   const refundPaise = Math.max(0, deposit - charges);
   const balanceDuePaise = Math.max(0, charges - deposit);
-  return { driven, extraKm, extraKmPaise, lateHours, latePaise, fuelPaise, damagePaise, charges, refundPaise, balanceDuePaise };
+  return {
+    driven,
+    extraKm,
+    extraKmPaise,
+    lateHours,
+    latePaise,
+    fuelRefillPaise,
+    fuelServiceFeePaise,
+    fuelPaise,
+    fastagPaise,
+    overspeed126Count,
+    overspeed136Count,
+    overspeedPaise,
+    cleaningPaise,
+    damagePaise,
+    downtimeDays,
+    downtimePaise,
+    challanPaise,
+    otherPaise,
+    charges,
+    refundPaise,
+    balanceDuePaise,
+  };
 }
