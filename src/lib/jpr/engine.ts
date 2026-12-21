@@ -151,7 +151,8 @@ const NUM_KEYS = [
   "max_days",
 ] as const;
 
-const STR_KEYS = ["support_phone", "support_email", "legal_name", "operator", "currency"] as const;
+const STR_KEYS = ["legal_name", "operator", "currency"] as const;
+const OPT_STR_KEYS = ["support_phone", "support_email"] as const;
 
 export function asPolicy(value: unknown): Policy {
   if (!value || typeof value !== "object") {
@@ -168,7 +169,16 @@ export function asPolicy(value: unknown): Policy {
       throw new Error("Business policies are incomplete. Finish them in the operations desk.");
     }
   }
-  return o as Policy;
+  for (const key of OPT_STR_KEYS) {
+    if (o[key] != null && typeof o[key] !== "string") {
+      throw new Error("Business policies are incomplete. Finish them in the operations desk.");
+    }
+  }
+  return {
+    ...o,
+    support_phone: typeof o.support_phone === "string" ? o.support_phone : "",
+    support_email: typeof o.support_email === "string" ? o.support_email : "",
+  } as Policy;
 }
 
 export function computeQuote(input: {

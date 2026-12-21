@@ -51,8 +51,8 @@ export function lineLabel(code: string) {
     season: "Seasonal surcharge",
     unlimited: "Unlimited kilometres",
     fuel: "Fuel included",
-    delivery: "Delivery from Coimbatore (out)",
-    collection: "Return to Coimbatore (back)",
+    delivery: "Delivery (out)",
+    collection: "Return trip (back)",
   };
   return labels[code] ?? code;
 }

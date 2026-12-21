@@ -58,6 +58,7 @@ function CarDiagram({
     <div className="relative w-full max-w-md border border-line bg-paper p-2">
       <svg
         viewBox="0 0 200 100"
+        style={{ fontFamily: "var(--font-sans)" }}
         className={`h-auto w-full select-none ${onAddPoint ? "cursor-crosshair" : ""}`}
         onClick={(e) => {
           if (!onAddPoint) return;
@@ -75,8 +76,8 @@ function CarDiagram({
         <rect x="142" y="13" width="24" height="5" rx="2" fill="currentColor" opacity="0.35" />
         <rect x="34" y="82" width="24" height="5" rx="2" fill="currentColor" opacity="0.35" />
         <rect x="142" y="82" width="24" height="5" rx="2" fill="currentColor" opacity="0.35" />
-        <text x="8" y="53" fontSize="6" fill="currentColor" opacity="0.55">FRONT</text>
-        <text x="182" y="53" fontSize="6" fill="currentColor" opacity="0.55">REAR</text>
+        <text x="8" y="53" fontSize="6" fontWeight="500" fill="currentColor" opacity="0.55">FRONT</text>
+        <text x="182" y="53" fontSize="6" fontWeight="500" fill="currentColor" opacity="0.55">REAR</text>
         {deliveryMarks.map((m, i) => (
           <g key={`d-${m.id}`} transform={`translate(${m.x * 2}, ${m.y})`}>
             <circle r="4.2" fill="#9a7b4f" />
@@ -118,13 +119,16 @@ export function HandoverSheetDocument({ booking }: { booking: HandoverBookingVie
     : [];
 
   return (
-    <section className="mt-8 border border-line bg-platinum p-4 text-sm md:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-3">
-        <div>
-          <p className="text-xs tracking-widest text-champagne">{booking.policy.legal_name} · {booking.policy.operator}</p>
-          <h2 className="font-serif text-2xl">{t("Handover and return sheet")}</h2>
+    <section className="mt-8 border border-line bg-paper p-5 text-sm md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-obsidian pb-4">
+        <div className="flex items-center gap-3">
+          <img src="/images/jpr-logo.jpg" alt="JPR Cars" className="h-10 w-auto bg-black p-0.5" />
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-mist">{booking.policy.legal_name} · {booking.policy.operator}</p>
+            <h2 className="text-xl font-extrabold tracking-tight">{t("Handover and return sheet")}</h2>
+          </div>
         </div>
-        <p className="text-xs tabular-nums text-mist">{booking.publicCode}</p>
+        <p className="text-xs font-bold tracking-wider tabular-nums text-ink">{booking.publicCode}</p>
       </div>
 
       <dl className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
@@ -147,7 +151,7 @@ export function HandoverSheetDocument({ booking }: { booking: HandoverBookingVie
           </thead>
           <tbody className="divide-y divide-line tabular-nums">
             <tr>
-              <td className="py-2 pr-3 text-mist">{t("Odometer at Coimbatore hub")}</td>
+              <td className="py-2 pr-3 text-mist">{t("Odometer at hub")}</td>
               <td className="py-2 pr-3">{del?.hubOdometer != null ? `${del.hubOdometer} km` : "—"}</td>
               <td className="py-2">{ret?.hubOdometer != null ? `${ret.hubOdometer} km` : "—"}</td>
             </tr>
@@ -171,7 +175,7 @@ export function HandoverSheetDocument({ booking }: { booking: HandoverBookingVie
       </div>
 
       <div className="mt-6">
-        <h3 className="font-serif text-lg">{t("Inspection checklist")}</h3>
+        <h3 className="text-base font-bold tracking-tight">{t("Inspection checklist")}</h3>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
@@ -204,7 +208,7 @@ export function HandoverSheetDocument({ booking }: { booking: HandoverBookingVie
 
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <div>
-          <h3 className="font-serif text-lg">{t("Marks on the car")}</h3>
+          <h3 className="text-base font-bold tracking-tight">{t("Marks on the car")}</h3>
           <div className="mt-2">
             <CarDiagram deliveryMarks={del?.carMarks ?? []} returnMarks={ret?.carMarks ?? []} />
           </div>
@@ -221,7 +225,7 @@ export function HandoverSheetDocument({ booking }: { booking: HandoverBookingVie
 
         <div className="space-y-4">
           <div>
-            <h3 className="font-serif text-lg">{t("Pre-invoice lines")}</h3>
+            <h3 className="text-base font-bold tracking-tight">{t("Pre-invoice lines")}</h3>
             <div className="mt-2 space-y-1 text-xs">
               {booking.quote.lines.map((l) => (
                 <div key={l.code} className="flex justify-between gap-2">
@@ -247,7 +251,7 @@ export function HandoverSheetDocument({ booking }: { booking: HandoverBookingVie
           </div>
 
           <div>
-            <h3 className="font-serif text-lg">{t("Additional charges")}</h3>
+            <h3 className="text-base font-bold tracking-tight">{t("Additional charges")}</h3>
             {chargeRows.length ? (
               <div className="mt-2 space-y-1 text-xs">
                 {chargeRows.map(([label, amount]) => (
@@ -271,7 +275,7 @@ export function HandoverSheetDocument({ booking }: { booking: HandoverBookingVie
 
       <div className="mt-6 grid gap-4 border-t border-line pt-4 md:grid-cols-2">
         <div className="space-y-1 text-xs">
-          <h3 className="font-serif text-lg">{t("Office block")}</h3>
+          <h3 className="text-base font-bold tracking-tight">{t("Office block")}</h3>
           <div className="flex justify-between"><span>{t("Deposit")}</span><span className="tabular-nums">{inr(booking.quote.depositPaise)}</span></div>
           <div className="flex justify-between"><span>{t("Total payment")}</span><span className="tabular-nums">{inr(booking.totalPaidPaise)}</span></div>
           <div className="flex justify-between"><span>{t("Refund")}</span><span className="tabular-nums">{inr(booking.refundTotalPaise)}</span></div>
@@ -284,7 +288,7 @@ export function HandoverSheetDocument({ booking }: { booking: HandoverBookingVie
         </div>
 
         <div className="space-y-2 text-xs">
-          <h3 className="font-serif text-lg">{t("Customer signature")}</h3>
+          <h3 className="text-base font-bold tracking-tight">{t("Customer signature")}</h3>
           {del?.customerSignatureData ? (
             <img src={del.customerSignatureData} alt={del.customerSignedBy} className="h-16 border border-line bg-paper object-contain px-2" />
           ) : null}
@@ -351,7 +355,7 @@ export function SignaturePad({
         onSign(name.trim() || defaultName || "Customer", dataUrl);
       }}
     >
-      <h3 className="font-serif text-xl">{t("Sign to take the car")}</h3>
+      <h3 className="text-lg font-extrabold tracking-tight">{t("Sign to take the car")}</h3>
       <p className="text-xs text-mist">{t("Confirm odometer, fuel level, FASTag balance, checklist, and car marks on the handover sheet above.")}</p>
       <label className="block text-sm">
         <span className="mb-1 block text-mist">{t("Full name")}</span>
@@ -468,7 +472,7 @@ export function DeskSheetForm({
         send("");
       }}
     >
-      <h3 className="font-serif text-xl">{phase === "delivery" ? "Delivery handover sheet" : "Return inspection sheet"}</h3>
+      <h3 className="text-lg font-extrabold tracking-tight">{phase === "delivery" ? "Delivery handover sheet" : "Return inspection sheet"}</h3>
       <div className="grid gap-2 md:grid-cols-4">
         <label className="text-xs text-silver">
           Hub odometer (km)

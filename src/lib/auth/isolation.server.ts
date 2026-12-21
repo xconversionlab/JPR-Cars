@@ -36,11 +36,28 @@ export function assertSameSiteRequest(): void {
   if (!request) return; // no request context (e.g. build) — nothing to guard
   const h = request.headers;
   const site = h.get("sec-fetch-site");
+  const isMutation = !["GET", "HEAD", "OPTIONS"].includes(request.method.toUpperCase());
+
+  if (isMutation) {
+    const origin = h.get("origin");
+    if (origin) {
+      let originHost = "";
+      try {
+        originHost = new URL(origin).host.toLowerCase();
+      } catch {
+        throw new CrossSiteRequestError();
+      }
+      const expectedHost = (h.get("x-forwarded-host") ?? h.get("host") ?? "").split(",")[0]?.trim().toLowerCase();
+      if (expectedHost && originHost !== expectedHost) {
+        throw new CrossSiteRequestError();
+      }
+    }
+  }
+
   // Non-browser client (no header), the app's own origin, or a direct
   // (address-bar/bookmark) load are all fine.
   if (!site || site === "same-origin" || site === "none") return;
-  // A top-level GET navigation (e.g. the broker's OAuth callback redirect) is
-  // fine even when it's cross-site; scripted requests never set navigate mode.
+  // A top-level GET navigation is fine even when cross-site; scripted requests never set navigate mode.
   const dest = h.get("sec-fetch-dest");
   const isTopLevelGet =
     h.get("sec-fetch-mode") === "navigate" &&

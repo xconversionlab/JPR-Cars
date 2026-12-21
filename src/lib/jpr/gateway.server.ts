@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { getSql } from "@/lib/db";
+import { getSql, type Sql } from "@/lib/db";
 
 type RazorpayEvent = {
   event?: string;
@@ -14,14 +14,75 @@ type RazorpayEvent = {
   };
 };
 
+export type RazorpayStoredConfig = {
+  enabled: boolean;
+  keyId: string;
+  webhookSecret: string;
+};
+
+export type RazorpayPublicConfig = {
+  enabled: boolean;
+  configured: boolean;
+  keyId: string;
+  hasWebhookSecret: boolean;
+};
+
+function parseConfig(raw: unknown): RazorpayStoredConfig {
+  let obj: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      obj = JSON.parse(raw) as unknown;
+    } catch {
+      obj = {};
+    }
+  }
+  const record = obj && typeof obj === "object" ? (obj as Record<string, unknown>) : {};
+  return {
+    enabled: Boolean(record.enabled),
+    keyId: typeof record.keyId === "string" ? record.keyId.trim() : "",
+    webhookSecret: typeof record.webhookSecret === "string" ? record.webhookSecret.trim() : "",
+  };
+}
+
+export async function loadRazorpayConfig(sql?: Sql): Promise<RazorpayStoredConfig> {
+  const db = sql ?? (await getSql());
+  const rows = await db<{ value: unknown }>`
+    select value from business_config where key = 'razorpay_settings'
+  `;
+  return parseConfig(rows[0]?.value);
+}
+
+export async function getRazorpayPublicConfig(sql?: Sql): Promise<RazorpayPublicConfig> {
+  const cfg = await loadRazorpayConfig(sql);
+  const configured = Boolean(cfg.enabled && cfg.keyId && cfg.webhookSecret);
+  return {
+    enabled: cfg.enabled,
+    configured,
+    keyId: cfg.keyId,
+    hasWebhookSecret: Boolean(cfg.webhookSecret),
+  };
+}
+
+export async function isRazorpayConfigured(sql?: Sql): Promise<boolean> {
+  const cfg = await loadRazorpayConfig(sql);
+  return Boolean(cfg.enabled && cfg.keyId && cfg.webhookSecret);
+}
+
 export async function handleRazorpayWebhook(request: Request) {
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  if (!secret) {
-    return Response.json({ error: "Razorpay webhook is not configured" }, { status: 503 });
+  const sql = await getSql();
+  const cfg = await loadRazorpayConfig(sql);
+  if (!cfg.enabled || !cfg.keyId || !cfg.webhookSecret) {
+    return Response.json(
+      {
+        configured: false,
+        error: "Razorpay is disabled. Use booking enquiries and manual payment recording at the desk.",
+      },
+      { status: 503 },
+    );
   }
   const raw = await request.text();
   const signature = request.headers.get("x-razorpay-signature") ?? "";
-  const expected = createHmac("sha256", secret).update(raw).digest("hex");
+  const expected = createHmac("sha256", cfg.webhookSecret).update(raw).digest("hex");
   const a = Buffer.from(expected);
   const b = Buffer.from(signature);
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
@@ -41,7 +102,6 @@ export async function handleRazorpayWebhook(request: Request) {
   if (!paymentId || !bookingId || typeof amount !== "number") {
     return Response.json({ error: "missing payment fields" }, { status: 400 });
   }
-  const sql = await getSql();
   const seen = await sql<{ id: string }>`select id from payments where gateway_payment_id = ${paymentId}`;
   if (seen.length) return Response.json({ ok: true, duplicate: true });
   const open = await sql<{ id: string; amount_paise: number }>`

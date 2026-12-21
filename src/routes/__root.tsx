@@ -9,18 +9,18 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "JPR Cars — Self-drive rentals" },
-      { name: "description", content: "Self-drive cars from JPR Cars across Tamil Nadu. Hourly, daily, weekly and monthly. Fares are calculated before you reserve." },
-      { name: "theme-color", content: "#0b0c0e" },
+      { title: "JPR Cars — Premium Self-Drive Rentals" },
+      { name: "description", content: "Self-drive car rentals from JPR Cars with upfront tariff rules, direct hub handover, and digital inspection sheets." },
+      { name: "theme-color", content: "#090a0c" },
     ],
     links: [
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "icon", type: "image/jpeg", href: "/images/jpr-logo.jpg" },
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Instrument+Serif:ital@0;1&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap",
       },
       { rel: "manifest", href: "/__grok/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/__grok/icon-180.png" },
@@ -31,7 +31,7 @@ export const Route = createRootRoute({
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body className="font-sans antialiased">
         <PreviewHostBridge />
         <AuthProvider>
           <I18nProvider>

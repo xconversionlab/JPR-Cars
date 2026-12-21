@@ -16,7 +16,7 @@ import { inr, isoToIstLocal, istLocalToIso, lineLabel, statusLabel, when } from 
 import { useI18n } from "@/lib/jpr/i18n";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { HandoverSheetDocument, SignaturePad } from "@/components/jpr/handover-sheet";
-import { Shell, ghostBtn, primaryBtn } from "@/components/jpr/shell";
+import { CarImage, Shell, ghostBtn, primaryBtn } from "@/components/jpr/shell";
 
 export const Route = createFileRoute("/bookings/$id")({
   head: () => ({ meta: [{ title: "Booking — JPR Cars" }, { name: "robots", content: "noindex" }] }),
@@ -51,8 +51,8 @@ function BookingPage() {
         {!data ? <p className="mt-6 text-sm text-mist">…</p> : null}
         {data && quote ? (
           <article>
-            <p className="mt-4 text-xs tracking-widest text-champagne">{data.publicCode}</p>
-            <h1 className="font-serif text-5xl">{data.modelName}</h1>
+            <p className="mt-4 text-xs font-bold uppercase tracking-[0.18em] tabular-nums text-mist">{data.publicCode}</p>
+            <h1 className="mt-1 text-4xl font-extrabold tracking-tight sm:text-5xl">{data.modelName}</h1>
             <p className="mt-2 text-sm">{t(statusLabel(data.status))} · {data.registration ?? t("Unassigned")} · {data.locationName}</p>
             <p className="text-sm text-mist">{when(data.pickupAt)} → {when(data.returnAt)}</p>
             {data.transitHours > 0 ? (
@@ -60,11 +60,13 @@ function BookingPage() {
             ) : null}
             {data.expiresAt && ["reserved", "payment_due"].includes(data.status) ? <p className="mt-2 text-sm">Hold until {when(data.expiresAt)}</p> : null}
             <ol className="no-print mt-6 flex gap-2 overflow-x-auto text-xs text-mist">
-              {STEPS.map((s, i) => <li key={s} className={i <= step ? "text-ink" : ""}>{t(statusLabel(s))}</li>)}
+              {STEPS.map((s, i) => <li key={s} className={i <= step ? "font-semibold text-ink" : ""}>{t(statusLabel(s))}</li>)}
             </ol>
-            <img src={data.hero} alt="" className="mt-6 aspect-3/2 w-full object-cover" />
-            <section className="mt-6 space-y-1 text-sm" id="invoice">
-              <h2 className="font-serif text-2xl">{t("Invoice")}</h2>
+            <div className="mt-6 overflow-hidden border border-line bg-obsidian">
+              <CarImage src={data.hero} alt={data.modelName} className="aspect-[3/2] w-full object-cover" />
+            </div>
+            <section className="mt-6 space-y-1 border border-line bg-paper p-5 text-sm" id="invoice">
+              <h2 className="text-xl font-extrabold tracking-tight">{t("Invoice")}</h2>
               {quote.lines.map((l) => <div key={l.code} className="flex justify-between"><span>{t(lineLabel(l.code))}</span><span className="tabular-nums">{inr(l.paise)}</span></div>)}
               {quote.discountPaise ? <div className="flex justify-between"><span>{t("Discount")}</span><span>−{inr(quote.discountPaise)}</span></div> : null}
               <div className="flex justify-between"><span>{t("Tax")} ({quote.gstPct}%)</span><span className="tabular-nums">{inr(quote.gstPaise)}</span></div>
@@ -119,7 +121,7 @@ function BookingPage() {
 
             {["active", "returned", "inspection"].includes(data.status) ? (
               <section className="no-print mt-6 border border-line p-4 text-sm">
-                <h3 className="font-serif text-lg">{t("Accident-scene photograph")}</h3>
+                <h3 className="text-base font-bold tracking-tight">{t("Accident-scene photograph")}</h3>
                 <p className="mt-1 text-xs text-mist">{t("Upload accident-scene photographs when it is safe to take them.")}</p>
                 <input
                   type="file"
@@ -144,7 +146,7 @@ function BookingPage() {
 
             {data.photos.length ? (
               <section className="no-print mt-6 text-sm">
-                <h3 className="font-serif text-lg">{t("Inspection and accident photographs")}</h3>
+                <h3 className="text-base font-bold tracking-tight">{t("Inspection and accident photographs")}</h3>
                 <ul className="mt-2 flex flex-wrap gap-2">
                   {data.photos.map((p, i) => (
                     <li key={p.id}>
@@ -177,7 +179,7 @@ function BookingPage() {
             ))}
             {data.status === "completed" && !data.review ? (
               <form className="no-print mt-6 space-y-2" onSubmit={(e) => { e.preventDefault(); void addReview({ data: { id: data.id, rating, body: review } }).then(() => load()); }}>
-                <h2 className="font-serif text-2xl">{t("Review")}</h2>
+                <h2 className="text-xl font-extrabold tracking-tight">{t("Review")}</h2>
                 <input type="number" min={1} max={5} className="h-11 w-24 border border-line px-3" value={rating} onChange={(e) => setRating(Number(e.target.value))} />
                 <textarea className="min-h-24 w-full border border-line px-3 py-2" value={review} onChange={(e) => setReview(e.target.value)} required />
                 <button className={primaryBtn} type="submit">{t("Send")}</button>

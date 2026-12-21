@@ -26,7 +26,7 @@ function AccountPage() {
     <Shell>
       <main className="mx-auto grid max-w-6xl gap-10 px-4 py-10 lg:grid-cols-2">
         <section>
-          <h1 className="font-serif text-4xl">{t("Your trips")}</h1>
+          <h1 className="text-4xl font-extrabold tracking-tight">{t("Your trips")}</h1>
           {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
           {!data ? <p className="mt-4 text-sm text-mist">…</p> : null}
           {data && data.bookings.length === 0 ? <p className="mt-4 text-sm text-mist">{t("No trips yet.")}</p> : null}
@@ -45,7 +45,7 @@ function AccountPage() {
         <section className="space-y-8">
           <div>
             <div className="flex items-center justify-between">
-              <h2 className="font-serif text-3xl">{t("Notifications")}</h2>
+              <h2 className="text-2xl font-extrabold tracking-tight">{t("Notifications")}</h2>
               <button type="button" className="text-sm underline" onClick={() => { void markNotificationsRead().then(() => getAccount()).then(setData); }}>{t("Save")}</button>
             </div>
             {data && data.notifications.length === 0 ? <p className="mt-3 text-sm text-mist">{t("No notifications.")}</p> : null}
@@ -69,7 +69,7 @@ function AccountPage() {
                 }).then(() => getAccount()).then(setData);
               }}
             >
-              <h2 className="font-serif text-3xl">{t("Profile")}</h2>
+              <h2 className="text-2xl font-extrabold tracking-tight">{t("Profile")}</h2>
               <label className="block text-sm"><span className="mb-1 block text-mist">{t("Display name")}</span><input name="name" defaultValue={data.profile.name} className="h-11 w-full border border-line px-3" /></label>
               <label className="block text-sm"><span className="mb-1 block text-mist">{t("Phone")}</span><input name="phone" defaultValue={data.profile.phone} className="h-11 w-full border border-line px-3" /></label>
               <label className="block text-sm"><span className="mb-1 block text-mist">{t("Licence number")}</span><input name="licence" defaultValue={data.profile.licence} className="h-11 w-full border border-line px-3" /></label>

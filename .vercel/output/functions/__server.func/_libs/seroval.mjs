@@ -1,6 +1,6 @@
 import { $ as SerovalMalformedNodeError, At as streamToAsyncIterable, Dt as resolvePlugins, G as SYM_IS_CONCAT_SPREADABLE, H as SYMBOL_REF, J as SerovalBase64LimitError, K as SYM_ITERATOR, N as PROMISE_CONSTRUCTOR, O as CONSTANT_VAL, Ot as sequenceToIterator, T as BIG_INT_TYPED_ARRAY_CONSTRUCTOR, Tt as isStream, W as SYM_ASYNC_ITERATOR, X as SerovalDepthLimitError, Y as SerovalConflictedNodeIdError, Z as SerovalDeserializationError, bt as getReference, ct as Stream, et as SerovalMissingInstanceError, gt as deserializeString, k as ERROR_CONSTRUCTOR, lt as TEMPORAL_TYPE_NAME, ot as SerovalUnsupportedNodeError, pt as createSequence, q as SYM_TO_STRING_TAG, rt as SerovalPluginValidationError, tt as SerovalMissingPluginError, ut as TYPED_ARRAY_CONSTRUCTOR, wt as isSequence, yt as getProdMessage } from "./@tanstack/react-router+[...].mjs";
 import { d as decodeArrayBuffer, l as assertSerovalJSON, u as constructError } from "./@tanstack/router-core+[...].mjs";
-// node_modules/seroval/dist/thenable-tCudd1Sl.js
+// node_modules/seroval/dist/id-range-BljHBafZ.js
 function isThenable(value) {
 	return !!value && (typeof value === "object" || typeof value === "function") && "then" in value && typeof value.then === "function";
 }
@@ -13,7 +13,23 @@ function isForeignThenable(value) {
 function isThenMethod(key, value) {
 	return key === "then" && typeof value === "function";
 }
-// node_modules/seroval/dist/read-tl8VAfXl.js
+/**
+* Ids that a reader accepts beyond the ids declared so far. A serializer hands
+* out ids in order, but a node can arrive after nodes with later ids, such as
+* a value that a promise or a stream sends later.
+*/
+var ID_RANGE_FLOOR = 2 ** 20;
+/**
+* Tells whether an id from the input is close enough to the count of ids
+* already declared. The readers key their tables by id, and the engine hashes
+* small integers without a seed, so input that picks ids freely can put them
+* all in one bucket. Keeping ids below a bound that grows with the table keeps
+* the number of ids that can share a bucket small.
+*/
+function isIdInRange(id, declared) {
+	return id < ID_RANGE_FLOOR + 4 * declared;
+}
+// node_modules/seroval/dist/read-B3gcbVs4.js
 function isValidKey(key) {
 	switch (key) {
 		case "constructor":
@@ -64,13 +80,38 @@ function createBaseDeserializerContext(options) {
 		depthLimit: options.depthLimit || 64,
 		maxBase64Length,
 		regexpPropertyEscapes: MAX_REGEXP_PROPERTY_ESCAPES,
-		settlements: []
+		settlements: [],
+		declaredIds: refs.size
 	};
+}
+/**
+* Keeps the marked ids sorted and searches them. They come from the input,
+* so they are not hashed: see `isIdInRange`.
+*/
+function createMarkedIds(source) {
+	const ids = [];
+	for (const id of source) ids.push(id);
+	ids.sort(compareNumbers);
+	return { has(id) {
+		let low = 0;
+		let high = ids.length - 1;
+		while (low <= high) {
+			const middle = low + high >>> 1;
+			const value = ids[middle];
+			if (value === id) return true;
+			if (value < id) low = middle + 1;
+			else high = middle - 1;
+		}
+		return false;
+	} };
+}
+function compareNumbers(a, b) {
+	return a - b;
 }
 function createVanillaDeserializerContext(options) {
 	return {
 		base: createBaseDeserializerContext(options),
-		marked: new Set(options.markedRefs)
+		marked: createMarkedIds(options.markedRefs)
 	};
 }
 function guardIndexedValue(ctx, id) {
@@ -79,7 +120,9 @@ function guardIndexedValue(ctx, id) {
 		i: id
 	};
 	if (id < 0 || !Number.isInteger(id)) throw new SerovalMalformedNodeError(node, "id must be a non-negative integer");
+	if (!isIdInRange(id, ctx.declaredIds)) throw new SerovalMalformedNodeError(node, "id is too far past the ids declared before it");
 	if (ctx.refs.has(id)) throw new SerovalConflictedNodeIdError(node);
+	ctx.declaredIds++;
 }
 var ignoreRejection = () => {};
 function assignIndexedValue(ctx, id, value) {

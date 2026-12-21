@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 const ta: Record<string, string> = {
-  "The city, without a chauffeur.": "சாரதியில்லாமல், நகரம் உங்களுக்காக.",
-  "Self-drive cars across Tamil Nadu. Hourly through monthly. The fare is calculated before you reserve.":
-    "தமிழ்நாடு முழுவதும் சுயமாக ஓட்டும் கார்கள். மணி முதல் மாதம் வரை. முன்பதிவுக்கு முன் கட்டணம் கணக்கிடப்படும்.",
+  "Drive yourself. No driver needed.": "நீங்களே ஓட்டுங்கள். டிரைவர் தேவையில்லை.",
+  "Self-drive cars with direct pickup or city delivery, priced upfront.":
+    "நேரடி எடுப்பு அல்லது நகர டெலிவரியுடன் சுய ஓட்டுநர் கார்கள், தெளிவான கட்டணத்துடன்.",
   Fleet: "வாகனங்கள்",
   Policies: "விதிகள்",
   Support: "உதவி",
@@ -41,11 +41,14 @@ const ta: Record<string, string> = {
   day: "நாள்",
   Available: "கிடைக்கும்",
   "None free": "ஒன்றும் காலி இல்லை",
-  "How a rental moves": "ஒரு வாடகை எப்படி நகரும்",
-  "Choose a desk and a window.": "ஒரு மையத்தையும் நேரத்தையும் தேர்வு செய்யுங்கள்.",
-  "We price it on the server and hold one physical car.": "சேவையகம் கட்டணம் கணக்கிட்டு ஒரு காரை நிறுத்தி வைக்கும்.",
-  "Licence, identity, then a payment the desk confirms.": "உரிமம், அடையாளம், பின்னர் மையம் உறுதிசெய்யும் கட்டணம்.",
-  "Handover, the road, return, inspection, deposit.": "ஒப்படைப்பு, சாலை, திருப்பம், சோதனை, வைப்புத்தொகை.",
+  "Pick city and dates": "நகரமும் தேதியும் தேர்வு செய்யுங்கள்",
+  "Choose pickup or delivery, then set your dates and times.": "எடுப்பு அல்லது டெலிவரி தேர்வு செய்து, தேதி மற்றும் நேரத்தை அமைக்கவும்.",
+  "Check the full fare": "முழு கட்டணத்தைச் சரிபாருங்கள்",
+  "Hire fare, delivery both ways, 18% GST and deposit are calculated upfront.": "வாடகை, இருவழி டெலிவரி, 18% ஜிஎஸ்டி மற்றும் வைப்புத்தொகை முன்கூட்டியே கணக்கிடப்படும்.",
+  "Upload ID and pay": "ஆவணம் பதிவேற்றி கட்டணம் செலுத்துங்கள்",
+  "Upload your driving licence and ID, then share your payment reference for desk confirmation.": "ஓட்டுநர் உரிமம் மற்றும் அடையாள ஆவணம் பதிவேற்றி, கட்டண குறிப்பைப் பகிருங்கள்.",
+  "Handover and return": "ஒப்படைப்பு மற்றும் திருப்பம்",
+  "Sign the handover sheet when taking the car, and collect the deposit refund after inspection.": "காரை எடுக்கும்போது ஒப்படைப்புப் படிவத்தில் கையொப்பமிட்டு, திருப்ப சோதனைக்குப் பிறகு வைப்புத்தொகையைப் பெறுங்கள்.",
   "Service desks": "சேவை மையங்கள்",
   "Open the map": "வரைபடத்தைத் திற",
   "JPR Cars is operated by XConversionLab.": "JPR Cars-ஐ XConversionLab இயக்குகிறது.",
@@ -99,9 +102,9 @@ const ta: Record<string, string> = {
   "Included distance": "உள்ளடங்கிய தூரம்",
   Unlimited: "வரம்பற்றது",
   "Extra kilometre": "கூடுதல் கிலோமீட்டர்",
-  "Get a price": "கட்டணம் காண்",
-  "This quote is calculated on the server for these exact times.":
-    "இந்த கட்டணம் இந்த நேரங்களுக்கு சேவையகத்தில் கணக்கிடப்பட்டது.",
+  "Coupon code, if any": "கூப்பன் குறியீடு இருந்தால்",
+  "Fare, GST and deposit are calculated on the server for these dates and times.":
+    "இந்த தேதிகளுக்கும் நேரத்திற்கும் வாடகை, ஜிஎஸ்டி மற்றும் வைப்புத்தொகை சேவையகத்தில் கணக்கிடப்பட்டது.",
   "Payment is not captured in the browser. Submit the reference from your transfer. The desk confirms the exact amount before the car is confirmed.":
     "உலாவியில் பணம் பிடிக்கப்படுவதில்லை. உங்கள் பரிமாற்ற குறிப்பை அனுப்புங்கள். தொகை உறுதிசெய்யப்பட்ட பிறகே கார் உறுதிசெய்யப்படும்.",
   "Payment reference": "கட்டண குறிப்பு",
@@ -117,16 +120,17 @@ const ta: Record<string, string> = {
   Review: "விமர்சனம்",
   "English": "English",
   "Tamil": "தமிழ்",
-  "Coimbatore Hub — free collection": "கோவை மையம் — இலவச எடுப்பு",
-  "Collection / delivery city": "எடுப்பு / டெலிவரி நகரம்",
-  "Free collection in Coimbatore": "கோவையில் இலவச எடுப்பு",
-  "Driven from Coimbatore": "கோவையிலிருந்து அனுப்பப்படும்",
+  City: "நகரம்",
+  "Free pickup": "இலவச எடுப்பு",
+  "Outstation delivery": "வெளியூர் டெலிவரி",
+  "Pickup and delivery": "எடுப்பு மற்றும் டெலிவரி",
   "Road-time block": "பயண நேர ஒதுக்கீடு",
   "Delivery address": "டெலிவரி முகவரி",
   "Contact phone": "தொடர்பு தொலைபேசி",
-  "Coimbatore hub and deliveries": "கோவை மையமும் டெலிவரியும்",
-  "Self-drive cars from our single Coimbatore hub (48 DB Road, RS Puram), delivered to Chennai and Bengaluru.": "எங்கள் கோவை மையத்திலிருந்து (48 DB Road, RS Puram) சுய ஓட்டுநர் கார்கள், சென்னை மற்றும் பெங்களூருக்கு டெலிவரியுடன்.",
   "Distance and road time": "தூரமும் பயண நேரமும்",
+  "No smoking, no alcohol, no pets inside the vehicle. Cleaning is charged if the car is returned dirty.": "வாகனத்திற்குள் புகைப்பிடிக்க, மது அருந்த, செல்லப்பிராணிகள் கொண்டு செல்ல அனுமதி இல்லை. கார் அழுக்காகத் திருப்பப்பட்டால் சுத்தம் செய்யும் கட்டணம் வசூலிக்கப்படும்.",
+  "Reach the desk or request roadside assistance": "அலுவலகத்தைத் தொடர்பு கொள்ள அல்லது சாலையோர உதவி கோர",
+  Seasons: "பருவகாலங்கள்",
   "Fuel return": "எரிபொருள் திருப்பம்",
   "Speed limit": "வேக வரம்பு",
   "Cabin and cleaning": "உள்ளறை மற்றும் சுத்தம்",
@@ -140,7 +144,7 @@ const ta: Record<string, string> = {
   "Address": "முகவரி",
   "Reading": "அளவீடு",
   "Delivery": "ஒப்படைப்பு",
-  "Odometer at Coimbatore hub": "கோவை மைய ஓடோமீட்டர்",
+  "Odometer at hub": "மைய ஓடோமீட்டர்",
   "Odometer with customer": "வாடிக்கையாளரிடம் ஓடோமீட்டர்",
   "Fuel level": "எரிபொருள் அளவு",
   "FASTag balance": "பாஸ்டேக் இருப்பு",
@@ -203,8 +207,8 @@ const ta: Record<string, string> = {
   "Unassigned": "ஒதுக்கப்படவில்லை",
   "Marked": "குறிக்கப்பட்டது",
   "New mark": "புதிய அடையாளம்",
-  "Delivery from Coimbatore (out)": "கோவையிலிருந்து டெலிவரி (செல்ல)",
-  "Return to Coimbatore (back)": "கோவைக்குத் திரும்பும் பயணம் (வர)",
+  "Delivery (out)": "டெலிவரி (செல்ல)",
+  "Return trip (back)": "திரும்பும் பயணம் (வர)",
   "Base fare": "அடிப்படை வாடகை",
   "Weekend surcharge": "வார இறுதி கூடுதல் கட்டணம்",
   "Seasonal surcharge": "பருவகாலக் கட்டணம்",
@@ -230,6 +234,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const saved = window.localStorage.getItem("jpr-locale");
     if (saved === "ta" || saved === "en") setLocaleState(saved);
   }, []);
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
   const setLocale = (next: Locale) => {
     setLocaleState(next);
     window.localStorage.setItem("jpr-locale", next);

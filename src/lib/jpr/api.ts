@@ -83,9 +83,6 @@ function mapDb(error: unknown): never {
   if (msg.includes("bad_window")) throw new Error("Return must be after pickup.");
   throw error instanceof Error ? error : new Error(msg);
 }
-function xmlText(value: string) {
-  return value.replaceAll("&", "&" + "amp;").replaceAll("<", "&" + "lt;");
-}
 function publicCode() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const bytes = crypto.getRandomValues(new Uint8Array(4));
@@ -729,7 +726,7 @@ async function reserve(sql: Sql, input: {
   confirmedReference: string;
 }) {
   const priced = await priceFor(sql, { ...input, userId: input.userId });
-  if (priced.available < 1) throw new Error("No car of that model is free at the Coimbatore hub for that trip and road-time window.");
+  if (priced.available < 1) throw new Error("No car of that model is free for that trip and road-time window.");
   const address = priced.location.is_hub
     ? input.deliveryAddress || "48 DB Road, RS Puram, Coimbatore"
     : input.deliveryAddress;
@@ -1161,9 +1158,21 @@ export const getOpsAccess = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const sql = await getSql();
+    const { getAdminEnv } = await import("./admin-onboarding.server");
     const profile = await ensureProfile(sql, context.userId);
     const admins = await sql<{ n: number }>`select count(*)::int as n from profiles where role = 'admin'`;
-    return { role: profile.role, adminCount: num(admins[0]?.n), name: profile.display_name };
+    const inviteRow = await sql<{ value: unknown }>`select value from business_config where key = 'ops_invite_hash'`;
+    const hasInvite = typeof inviteRow[0]?.value === "string" && inviteRow[0].value.length > 0;
+    const { email: adminEmail, setupCode } = getAdminEnv();
+    const emailAuthorized = Boolean(adminEmail && profile.email.trim().toLowerCase() === adminEmail);
+    const setupConfigured = Boolean(setupCode || hasInvite);
+    return {
+      role: profile.role,
+      adminCount: num(admins[0]?.n),
+      name: profile.display_name,
+      emailAuthorized,
+      setupConfigured,
+    };
   });
 
 export const claimDesk = createServerFn({ method: "POST" })
@@ -1171,24 +1180,37 @@ export const claimDesk = createServerFn({ method: "POST" })
   .validator((value: unknown) => ({ code: opt(obj(value).code) }))
   .handler(async ({ context, data }) => {
     const sql = await getSql();
-    await ensureProfile(sql, context.userId);
-    const inserted = await sql`
-      insert into business_config (key, value) values ('ops_owner', ${JSON.stringify(context.userId)}::jsonb)
-      on conflict (key) do nothing returning key
-    `;
-    if (inserted.length) {
-      await sql`update profiles set role = 'admin' where user_id = ${context.userId}`;
-      await audit(sql, context.userId, "ops.claim", "profile", context.userId, {});
+    await bump(sql, `ops-claim:${context.userId}`, 10);
+    const { getAdminEnv, safeEqualSecret, verifyInviteCode } = await import("./admin-onboarding.server");
+    const profile = await ensureProfile(sql, context.userId);
+    if (profile.role === "admin") {
       return { ok: true as const };
     }
-    const invite = await sql<{ value: unknown }>`select value from business_config where key = 'ops_invite'`;
-    const expected = typeof invite[0]?.value === "string" ? invite[0].value : "";
-    if (data.code && expected && data.code === expected) {
+    const { email: adminEmail, setupCode } = getAdminEnv();
+    if (adminEmail && profile.email.trim().toLowerCase() === adminEmail) {
       await sql`update profiles set role = 'admin' where user_id = ${context.userId}`;
-      await audit(sql, context.userId, "ops.invite", "profile", context.userId, {});
+      await audit(sql, context.userId, "ops.claim_email", "profile", context.userId, {});
       return { ok: true as const };
     }
-    throw new Error("The operations desk already has an owner. Use the invite code from that desk.");
+    const inviteRow = await sql<{ value: unknown }>`select value from business_config where key = 'ops_invite_hash'`;
+    const storedHash = typeof inviteRow[0]?.value === "string" ? inviteRow[0].value : "";
+    if (!setupCode && !storedHash) {
+      throw new Error("Administrator onboarding is restricted. Configure ADMIN_EMAIL or ADMIN_SETUP_CODE on the server, or ask an existing administrator to grant access.");
+    }
+    if (!data.code) {
+      throw new Error("Enter a valid administrator setup or invite code.");
+    }
+    if (setupCode && safeEqualSecret(data.code, setupCode)) {
+      await sql`update profiles set role = 'admin' where user_id = ${context.userId}`;
+      await audit(sql, context.userId, "ops.claim_setup_code", "profile", context.userId, {});
+      return { ok: true as const };
+    }
+    if (storedHash && verifyInviteCode(data.code, storedHash)) {
+      await sql`update profiles set role = 'admin' where user_id = ${context.userId}`;
+      await audit(sql, context.userId, "ops.claim_invite", "profile", context.userId, {});
+      return { ok: true as const };
+    }
+    throw new Error("Invalid administrator setup or invite code.");
   });
 
 async function owned(sql: Sql, userId: string) {
@@ -1216,10 +1238,12 @@ export const opsOverview = createServerFn({ method: "GET" })
       select coalesce(sum((quote->>'depositPaise')::int),0)::int as n from bookings
       where status in ('confirmed','preparing','handover','active','returned','inspection','settlement','deposit_refund')
     `;
-    const popular = await sql<{ model_slug: string; n: number }>`
-      select model_slug, count(*)::int as n from bookings
-      where status not in ('cancelled','expired','payment_failed','verification_rejected')
-      group by model_slug order by n desc
+    const popular = await sql<{ model_slug: string; model_name: string; n: number }>`
+      select b.model_slug, coalesce(m.name, b.model_slug) as model_name, count(*)::int as n
+      from bookings b
+      left join models m on m.slug = b.model_slug
+      where b.status not in ('cancelled','expired','payment_failed','verification_rejected')
+      group by b.model_slug, m.name order by n desc
     `;
     const expiring = await sql<{ id: string; registration: string; insurance_expires: string | null; puc_expires: string | null }>`
       select id, registration, insurance_expires::text, puc_expires::text from vehicles
@@ -1258,15 +1282,30 @@ export const opsFleet = createServerFn({ method: "GET" })
     const jobs = await sql<{ id: string; vehicle_id: string; kind: string; notes: string; starts_at: unknown; ends_at: unknown; status: string }>`
       select id, vehicle_id, kind, notes, starts_at, ends_at, status from maintenance order by starts_at desc limit 40
     `;
-    const models = await sql<{ slug: string; name: string; active: boolean; deposit_paise: number; daily_paise: number; hourly_paise: number; weekly_paise: number; monthly_paise: number; included_km_per_day: number; extra_km_paise: number; unlimited_per_day_paise: number; fuel_inclusive_per_day_paise: number; weekend_surcharge_pct: number; min_hours: number; blurb: string }>`
-      select m.slug, m.name, m.active, m.deposit_paise, m.blurb, p.*
+    const models = await sql<{
+      slug: string; name: string; category: string; transmission: string; fuel: string; seats: number;
+      hero_image: string; features: unknown; active: boolean; deposit_paise: number;
+      daily_paise: number; hourly_paise: number; weekly_paise: number; monthly_paise: number;
+      included_km_per_day: number; extra_km_paise: number; unlimited_per_day_paise: number;
+      fuel_inclusive_per_day_paise: number; weekend_surcharge_pct: number; min_hours: number; blurb: string;
+    }>`
+      select m.slug, m.name, m.category, m.transmission, m.fuel, m.seats, m.hero_image, m.features, m.active, m.deposit_paise, m.blurb,
+             p.hourly_paise, p.daily_paise, p.weekly_paise, p.monthly_paise, p.included_km_per_day, p.extra_km_paise,
+             p.unlimited_per_day_paise, p.fuel_inclusive_per_day_paise, p.weekend_surcharge_pct, p.min_hours
       from models m join model_prices p on p.model_slug = m.slug order by m.name
+    `;
+    const images = await sql<{ id: string; model_slug: string; url: string; sort: number }>`
+      select id, model_slug, url, sort from model_images order by model_slug, sort, id
     `;
     const locations = await loadLocations(sql);
     return {
       vehicles,
       locations,
-      models,
+      models: models.map((m) => ({
+        ...m,
+        features: json<string[]>(m.features),
+      })),
+      images,
       jobs: jobs.map((j) => ({
         id: j.id,
         vehicle_id: j.vehicle_id,
@@ -1277,6 +1316,174 @@ export const opsFleet = createServerFn({ method: "GET" })
         endsAt: stamp(j.ends_at),
       })),
     };
+  });
+
+export const saveModel = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((value: unknown) => {
+    const o = obj(value);
+    const rawSlug = str(o.slug, "Slug").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+    if (!rawSlug) throw new Error("Provide a valid model slug.");
+    const category = opt(o.category).toLowerCase();
+    if (!CATS.has(category)) throw new Error("Choose a valid category.");
+    const transmission = opt(o.transmission).toLowerCase();
+    if (!TRANS.has(transmission)) throw new Error("Choose manual or automatic.");
+    const fuel = opt(o.fuel).toLowerCase();
+    if (!FUELS.has(fuel)) throw new Error("Choose petrol, diesel, or electric.");
+    const seats = Number(o.seats);
+    if (!Number.isInteger(seats) || seats < 2 || seats > 10) throw new Error("Seats must be between 2 and 10.");
+    const intOr = (v: unknown, fallback: number) => {
+      if (v === undefined || v === null || v === "") return fallback;
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 0) throw new Error("Tariff values must be whole numbers.");
+      return n;
+    };
+    const features = Array.isArray(o.features)
+      ? o.features.map((f) => String(f).trim()).filter(Boolean).slice(0, 12)
+      : opt(o.features).split(",").map((f) => f.trim()).filter(Boolean).slice(0, 12);
+    return {
+      slug: rawSlug,
+      name: str(o.name, "Model name").slice(0, 80),
+      category,
+      transmission,
+      fuel,
+      seats,
+      blurb: opt(o.blurb).slice(0, 400),
+      features,
+      heroImage: opt(o.heroImage).slice(0, 500),
+      depositPaise: intOr(o.depositPaise, 300000),
+      dailyPaise: intOr(o.dailyPaise, 250000),
+      hourlyPaise: intOr(o.hourlyPaise, 18000),
+      weeklyPaise: intOr(o.weeklyPaise, 1500000),
+      monthlyPaise: intOr(o.monthlyPaise, 5200000),
+      includedKm: intOr(o.includedKm, 300),
+      extraKmPaise: intOr(o.extraKmPaise, 800),
+      active: o.active !== false,
+    };
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    await owned(sql, context.userId);
+    const { isSafeImageUrl } = await import("./storage.server");
+    const heroImage = data.heroImage && isSafeImageUrl(data.heroImage) ? data.heroImage : "";
+    if (data.heroImage && !heroImage) {
+      throw new Error("Hero image must be an https://, http://, or local / image path.");
+    }
+    await sql`
+      insert into models (slug, name, category, transmission, fuel, seats, blurb, features, hero_image, deposit_paise, active)
+      values (${data.slug}, ${data.name}, ${data.category}, ${data.transmission}, ${data.fuel}, ${data.seats}, ${data.blurb}, ${JSON.stringify(data.features)}::jsonb, ${heroImage}, ${data.depositPaise}, ${data.active})
+      on conflict (slug) do update set
+        name = excluded.name,
+        category = excluded.category,
+        transmission = excluded.transmission,
+        fuel = excluded.fuel,
+        seats = excluded.seats,
+        blurb = excluded.blurb,
+        features = excluded.features,
+        hero_image = case when excluded.hero_image <> '' then excluded.hero_image else models.hero_image end,
+        deposit_paise = excluded.deposit_paise,
+        active = excluded.active
+    `;
+    await sql`
+      insert into model_prices (model_slug, hourly_paise, daily_paise, weekly_paise, monthly_paise, included_km_per_day, extra_km_paise, unlimited_per_day_paise, fuel_inclusive_per_day_paise, weekend_surcharge_pct, min_hours)
+      values (${data.slug}, ${data.hourlyPaise}, ${data.dailyPaise}, ${data.weeklyPaise}, ${data.monthlyPaise}, ${data.includedKm}, ${data.extraKmPaise}, 0, 0, 0, 24)
+      on conflict (model_slug) do nothing
+    `;
+    await audit(sql, context.userId, "model.save", "model", data.slug, { name: data.name, active: data.active });
+    return { slug: data.slug };
+  });
+
+export const uploadModelImage = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return {
+      modelSlug: str(o.modelSlug, "Model"),
+      mime: str(o.mime, "Image type"),
+      base64: str(o.base64, "Image file"),
+      makeHero: Boolean(o.makeHero),
+    };
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    await owned(sql, context.userId);
+    const exists = await sql<{ slug: string; hero_image: string }>`select slug, hero_image from models where slug = ${data.modelSlug}`;
+    if (!exists[0]) throw new Error("Model not found.");
+    const { validateVehicleImageUpload } = await import("./storage.server");
+    const validated = validateVehicleImageUpload({
+      mime: data.mime,
+      base64: data.base64,
+    });
+    const id = crypto.randomUUID();
+    const url = `/api/images/${id}`;
+    const maxRows = await sql<{ n: number }>`select coalesce(max(sort), 0)::int as n from model_images where model_slug = ${data.modelSlug}`;
+    const sort = num(maxRows[0]?.n) + 1;
+    await sql`
+      insert into model_images (id, model_slug, url, sort, mime, bytes, size_bytes)
+      values (${id}, ${data.modelSlug}, ${url}, ${sort}, ${validated.mime}, decode(${validated.base64}, 'base64'), ${validated.sizeBytes})
+    `;
+    if (data.makeHero || !exists[0].hero_image) {
+      await sql`update models set hero_image = ${url} where slug = ${data.modelSlug}`;
+    }
+    await audit(sql, context.userId, "model.image_upload", "model", data.modelSlug, {
+      id,
+      mime: validated.mime,
+      sizeBytes: validated.sizeBytes,
+    });
+    return { id, url };
+  });
+
+export const addModelImageUrl = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return {
+      modelSlug: str(o.modelSlug, "Model"),
+      url: str(o.url, "Image URL").slice(0, 500),
+      makeHero: Boolean(o.makeHero),
+    };
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    await owned(sql, context.userId);
+    const { isSafeImageUrl } = await import("./storage.server");
+    if (!isSafeImageUrl(data.url)) {
+      throw new Error("Enter a valid https://, http://, or local / image URL.");
+    }
+    const exists = await sql<{ slug: string; hero_image: string }>`select slug, hero_image from models where slug = ${data.modelSlug}`;
+    if (!exists[0]) throw new Error("Model not found.");
+    const id = crypto.randomUUID();
+    const maxRows = await sql<{ n: number }>`select coalesce(max(sort), 0)::int as n from model_images where model_slug = ${data.modelSlug}`;
+    const sort = num(maxRows[0]?.n) + 1;
+    await sql`insert into model_images (id, model_slug, url, sort) values (${id}, ${data.modelSlug}, ${data.url}, ${sort})`;
+    if (data.makeHero || !exists[0].hero_image) {
+      await sql`update models set hero_image = ${data.url} where slug = ${data.modelSlug}`;
+    }
+    await audit(sql, context.userId, "model.image_url", "model", data.modelSlug, { id });
+    return { id, url: data.url };
+  });
+
+export const deleteModelImage = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((value: unknown) => ({ id: str(obj(value).id, "Image") }))
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    await owned(sql, context.userId);
+    const deleted = await sql<{ model_slug: string; url: string }>`
+      delete from model_images where id = ${data.id} returning model_slug, url
+    `;
+    const row = deleted[0];
+    if (row) {
+      const m = await sql<{ hero_image: string }>`select hero_image from models where slug = ${row.model_slug}`;
+      if (m[0]?.hero_image === row.url) {
+        const next = await sql<{ url: string }>`
+          select url from model_images where model_slug = ${row.model_slug} order by sort, id limit 1
+        `;
+        await sql`update models set hero_image = ${next[0]?.url ?? ""} where slug = ${row.model_slug}`;
+      }
+      await audit(sql, context.userId, "model.image_delete", "model", row.model_slug, { id: data.id });
+    }
+    return { ok: true as const };
   });
 
 export const savePrices = createServerFn({ method: "POST" })
@@ -2178,19 +2385,99 @@ export const opsCatalog = createServerFn({ method: "GET" })
       select id, city, name, address, lat, lng, delivery_fee_paise, operating_open, operating_close, active, is_hub, distance_km, transit_hours
       from locations order by is_hub desc, distance_km asc, city, name
     `;
-    const invite = await sql<{ value: unknown }>`select value from business_config where key = 'ops_invite'`;
+    const invite = await sql<{ value: unknown }>`select value from business_config where key = 'ops_invite_hash'`;
     const models = await sql<{ slug: string; name: string }>`select slug, name from models where active = true order by name`;
-    return { policy, seasons, coupons, locations, models, invite: typeof invite[0]?.value === "string" ? invite[0].value : "" };
+    const inviteConfigured = typeof invite[0]?.value === "string" && invite[0].value.length > 0;
+    const { getRazorpayPublicConfig } = await import("./gateway.server");
+    const razorpay = await getRazorpayPublicConfig(sql);
+    return { policy, seasons, coupons, locations, models, inviteConfigured, razorpay };
+  });
+
+export const saveRazorpayConfig = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return {
+      enabled: Boolean(o.enabled),
+      keyId: opt(o.keyId).slice(0, 100),
+      webhookSecret: opt(o.webhookSecret).slice(0, 160),
+      clearSecret: Boolean(o.clearSecret),
+    };
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    await owned(sql, context.userId);
+    const { loadRazorpayConfig, getRazorpayPublicConfig } = await import("./gateway.server");
+    const current = await loadRazorpayConfig(sql);
+    const nextSecret = data.clearSecret
+      ? ""
+      : data.webhookSecret
+        ? data.webhookSecret
+        : current.webhookSecret;
+    const nextKeyId = data.keyId || (data.enabled ? current.keyId : "");
+    if (data.enabled && (!nextKeyId || !nextSecret)) {
+      throw new Error("Enter both a Razorpay Key ID and Webhook Secret to enable online payments.");
+    }
+    const payload = {
+      enabled: data.enabled,
+      keyId: data.enabled ? nextKeyId : data.keyId,
+      webhookSecret: nextSecret,
+    };
+    await sql`
+      insert into business_config (key, value)
+      values ('razorpay_settings', ${JSON.stringify(payload)}::jsonb)
+      on conflict (key) do update set value = excluded.value, updated_at = now()
+    `;
+    await audit(sql, context.userId, "payments.razorpay_config", "config", "razorpay_settings", {
+      enabled: payload.enabled,
+      hasKeyId: Boolean(payload.keyId),
+      hasWebhookSecret: Boolean(payload.webhookSecret),
+    });
+    return getRazorpayPublicConfig(sql);
   });
 
 export const setInvite = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((value: unknown) => str(obj(value).code, "Code").slice(0, 32))
+  .validator((value: unknown) => {
+    const code = str(obj(value).code, "Invite code");
+    if (code.length < 10) throw new Error("Invite code must be at least 10 characters.");
+    return code.slice(0, 64);
+  })
   .handler(async ({ context, data: code }) => {
     const sql = await getSql();
     await owned(sql, context.userId);
-    await sql`insert into business_config (key, value) values ('ops_invite', ${JSON.stringify(code)}::jsonb)
+    const { hashInviteCode } = await import("./admin-onboarding.server");
+    const hash = hashInviteCode(code);
+    await sql`insert into business_config (key, value) values ('ops_invite_hash', ${JSON.stringify(hash)}::jsonb)
       on conflict (key) do update set value = excluded.value, updated_at = now()`;
+    await sql`delete from business_config where key = 'ops_invite'`;
+    await audit(sql, context.userId, "ops.invite_rotate", "config", "ops_invite_hash", {});
+    return { ok: true as const };
+  });
+
+export const setUserRole = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((value: unknown) => {
+    const o = obj(value);
+    const role = o.role === "admin" ? "admin" : o.role === "customer" ? "customer" : "";
+    if (!role) throw new Error("Invalid role.");
+    return { userId: str(o.userId, "User"), role };
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    await owned(sql, context.userId);
+    const target = await sql<{ user_id: string; role: string }>`
+      select user_id, role from profiles where user_id = ${data.userId}
+    `;
+    if (!target[0]) throw new Error("User not found.");
+    if (target[0].role === "admin" && data.role === "customer") {
+      const admins = await sql<{ n: number }>`select count(*)::int as n from profiles where role = 'admin'`;
+      if (num(admins[0]?.n) <= 1) {
+        throw new Error("Cannot remove the last administrator.");
+      }
+    }
+    await sql`update profiles set role = ${data.role} where user_id = ${data.userId}`;
+    await audit(sql, context.userId, "ops.role_change", "profile", data.userId, { role: data.role });
     return { ok: true as const };
   });
 
@@ -2286,20 +2573,103 @@ export const exportLedger = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     await owned(sql, context.userId);
-    const rows = await sql<{ public_code: string; status: string; source: string; model_name: string; pickup_at: unknown; return_at: unknown; rent: number; deposit: number }>`
-      select b.public_code, b.status, b.source, m.name as model_name, b.pickup_at, b.return_at,
+    const bookings = await sql<{
+      public_code: string; status: string; source: string; customer_name: string | null;
+      model_name: string; registration: string | null; city: string;
+      pickup_at: unknown; return_at: unknown; rent: number; gst: number; deposit: number;
+    }>`
+      select b.public_code, b.status, b.source,
+             coalesce(nullif(p.display_name, ''), nullif(b.guest_name, ''), 'Guest') as customer_name,
+             m.name as model_name, v.registration, l.city,
+             b.pickup_at, b.return_at,
              coalesce((b.quote->>'rentTotalPaise')::int, 0) as rent,
+             coalesce((b.quote->>'gstPaise')::int, 0) as gst,
              coalesce((b.quote->>'depositPaise')::int, 0) as deposit
-      from bookings b join models m on m.slug = b.model_slug
+      from bookings b
+      join models m on m.slug = b.model_slug
+      join locations l on l.id = b.location_id
+      left join vehicles v on v.id = b.vehicle_id
+      left join profiles p on p.user_id = b.customer_user_id
       where b.pickup_at >= ${data.from}::timestamptz and b.pickup_at < ${data.to}::timestamptz
       order by b.pickup_at
     `;
-    const header = ["code", "status", "source", "model", "pickup", "return", "rent_paise", "deposit_paise"];
-    const body = rows.map((r) => [r.public_code, r.status, r.source, r.model_name, stamp(r.pickup_at), stamp(r.return_at), String(r.rent), String(r.deposit)]);
-    const csv = [header, ...body].map((line) => line.map((cell) => `"${String(cell ?? "").replaceAll('"', '""')}"`).join(",")).join("\n");
-    const xmlRows = body.map((line) => `<Row>${line.map((cell) => `<Cell><Data ss:Type="String">${xmlText(String(cell ?? ""))}</Data></Cell>`).join("")}</Row>`).join("");
-    const xls = `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Bookings"><Table><Row>${header.map((h) => `<Cell><Data ss:Type="String">${h}</Data></Cell>`).join("")}</Row>${xmlRows}</Table></Worksheet></Workbook>`;
-    return { csv, xls };
+    const payments = await sql<{
+      public_code: string; kind: string; status: string; gateway: string | null;
+      reference: string | null; amount_paise: number; created_at: unknown;
+    }>`
+      select b.public_code, py.kind, py.status, py.gateway, py.reference, py.amount_paise, py.created_at
+      from payments py join bookings b on b.id = py.booking_id
+      where py.created_at >= ${data.from}::timestamptz and py.created_at < ${data.to}::timestamptz
+      order by py.created_at
+    `;
+    const refunds = await sql<{
+      public_code: string; status: string; reason: string; amount_paise: number; created_at: unknown;
+    }>`
+      select b.public_code, r.status, r.reason, r.amount_paise, r.created_at
+      from refunds r join bookings b on b.id = r.booking_id
+      where r.created_at >= ${data.from}::timestamptz and r.created_at < ${data.to}::timestamptz
+      order by r.created_at
+    `;
+    const fleet = await sql<{
+      registration: string; model_name: string; city: string; status: string;
+      odometer_km: number; insurance_expires: string | null; puc_expires: string | null; trips_in_range: number;
+    }>`
+      select v.registration, m.name as model_name, l.city, v.status, v.odometer_km,
+             v.insurance_expires::text, v.puc_expires::text,
+             (select count(*)::int from bookings b
+              where b.vehicle_id = v.id
+                and b.pickup_at >= ${data.from}::timestamptz
+                and b.pickup_at < ${data.to}::timestamptz) as trips_in_range
+      from vehicles v
+      join models m on m.slug = v.model_slug
+      join locations l on l.id = v.location_id
+      order by m.name, v.registration
+    `;
+    const { buildLedgerWorkbook } = await import("./reports.server");
+    return buildLedgerWorkbook({
+      from: data.from,
+      to: data.to,
+      bookings: bookings.map((b) => ({
+        public_code: b.public_code,
+        status: b.status,
+        source: b.source,
+        customer_name: b.customer_name ?? "Guest",
+        model_name: b.model_name,
+        registration: b.registration,
+        city: b.city,
+        pickup_at: stamp(b.pickup_at) ?? "",
+        return_at: stamp(b.return_at) ?? "",
+        rent_paise: num(b.rent),
+        gst_paise: num(b.gst),
+        deposit_paise: num(b.deposit),
+      })),
+      payments: payments.map((p) => ({
+        public_code: p.public_code,
+        kind: p.kind,
+        status: p.status,
+        gateway: p.gateway,
+        reference: p.reference,
+        amount_paise: num(p.amount_paise),
+        created_at: stamp(p.created_at) ?? "",
+      })),
+      refunds: refunds.map((r) => ({
+        public_code: r.public_code,
+        status: r.status,
+        reason: r.reason,
+        amount_paise: num(r.amount_paise),
+        created_at: stamp(r.created_at) ?? "",
+      })),
+      fleet: fleet.map((v) => ({
+        registration: v.registration,
+        model_name: v.model_name,
+        city: v.city,
+        status: v.status,
+        odometer_km: num(v.odometer_km),
+        insurance_expires: v.insurance_expires,
+        puc_expires: v.puc_expires,
+        trips_in_range: num(v.trips_in_range),
+      })),
+    });
   });
 
 
