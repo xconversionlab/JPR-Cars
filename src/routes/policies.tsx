@@ -36,7 +36,7 @@ function PoliciesPage() {
     },
     {
       title: t("Distance and road time"),
-      body: "300 km included per 24 hours; extra kilometre charges apply per model tariff (standard ₹8/km). Extensions follow the same tariff and extend the vehicle block.",
+      body: "300 km included per 24 hours; extra kilometres are charged at ₹7/km for 5-seater cars and ₹12/km for 7-seater cars. Other vehicle capacities follow their published tariff. Extensions follow the same tariff and extend the vehicle block.",
     },
     {
       title: t("Fuel return"),
