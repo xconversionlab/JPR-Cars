@@ -28,8 +28,8 @@ function readSearch(search: Record<string, unknown>): CarSearch {
     returnLocation: typeof search.returnLocation === "string" ? search.returnLocation : "",
     pickup: typeof search.pickup === "string" ? search.pickup : "",
     returnAt: typeof search.returnAt === "string" ? search.returnAt : "",
-    kmPlan: search.kmPlan === "unlimited" ? "unlimited" : "fixed",
-    fuelPlan: search.fuelPlan === "inclusive" ? "inclusive" : "exclusive",
+    kmPlan: "fixed",
+    fuelPlan: "exclusive",
     fulfillment: search.fulfillment === "doorstep" ? "doorstep" : "self",
     coupon: typeof search.coupon === "string" ? search.coupon : "",
   };
@@ -356,20 +356,7 @@ function CarPage() {
               </label>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-sm">
-              <button type="button" className={`${search.kmPlan === "fixed" ? primaryBtn : ghostBtn} whitespace-nowrap px-3 text-xs`} onClick={() => set({ kmPlan: "fixed" })}>
-                {t("Fixed kilometres")}
-              </button>
-              <button type="button" className={`${search.kmPlan === "unlimited" ? primaryBtn : ghostBtn} whitespace-nowrap px-3 text-xs`} onClick={() => set({ kmPlan: "unlimited" })}>
-                {t("Unlimited kilometres")}
-              </button>
-              <button type="button" className={`${search.fuelPlan === "exclusive" ? primaryBtn : ghostBtn} whitespace-nowrap px-3 text-xs`} onClick={() => set({ fuelPlan: "exclusive" })}>
-                {t("Fuel excluded")}
-              </button>
-              <button type="button" className={`${search.fuelPlan === "inclusive" ? primaryBtn : ghostBtn} whitespace-nowrap px-3 text-xs`} onClick={() => set({ fuelPlan: "inclusive" })}>
-                {t("Fuel included")}
-              </button>
-            </div>
+            <p className="text-sm text-mist">300 km per 24 hours. Fuel is excluded and must be returned at the handover level.</p>
 
             <label className="block text-sm">
               <span className="mb-1.5 block text-xs font-semibold tracking-[0.04em] text-mist uppercase">{t("Coupon")}</span>
@@ -542,7 +529,7 @@ function CarPage() {
                 <Link to="/policies" target="_blank" className="font-semibold underline underline-offset-2">
                   JPR Cars rental terms and conditions
                 </Link>{" "}
-                ({data.policy.terms_version || "v1"}), including the ₹3,000 refundable deposit, 300 km/24h allowance, fuel policy, speed limit rules, and traffic challan responsibility.
+                ({data.policy.terms_version || "v1"}), including the {inr(data.quote?.depositPaise ?? data.policy.default_deposit_paise)} refundable deposit, 300 km/24h allowance, fuel policy, speed limit rules, and traffic challan responsibility.
               </span>
             </label>
 
