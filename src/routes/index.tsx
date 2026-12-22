@@ -62,7 +62,7 @@ function Home() {
               JPR CARS · COIMBATORE
             </p>
             <h1 className="mt-3 text-4xl leading-[1.03] font-extrabold tracking-tight text-paper sm:text-6xl lg:text-7xl">
-              {t("Drive yourself. No driver needed.")}
+              {t("Your drive. Your freedom.")}
             </h1>
             <p className="mt-4 max-w-lg text-sm text-silver sm:text-base">
               {t("Reserve directly without creating an account. Verify your mobile, review the full fare, and drive out with a digital handover sheet.")}
@@ -209,7 +209,7 @@ function Home() {
             <p className="mt-3 text-2xl font-extrabold tracking-tight text-ink tabular-nums">
               {data.policy.speed_limit_kmh} km/h
             </p>
-            <p className="mt-0.5 text-xs font-medium text-mist">Published highway limit</p>
+            <p className="mt-0.5 text-xs font-medium text-mist">Rental speed ceiling · obey posted limits</p>
           </div>
         </div>
       </section>
@@ -341,7 +341,7 @@ function Home() {
           <div className="mt-10 grid gap-px bg-white/10 md:grid-cols-4">
             {[
               ["01", "Select route and dates", "Choose pickup and return locations with your dates and times."],
-              ["02", "Review complete cost", "Hire fare, delivery charges, 18% GST and refundable deposit are calculated upfront."],
+              ["02", "Review complete cost", "Hire fare, applicable taxes, delivery charges and the refundable deposit are itemised before payment."],
               ["03", "Verify mobile via OTP", "Enter your contact details, verify your mobile number, and accept the rental terms."],
               ["04", "Pay and receive receipt", "Complete secure online payment to confirm your booking ID and printable receipt."],
             ].map(([n, heading, line]) => (
@@ -365,7 +365,7 @@ function Home() {
             </h2>
           </div>
           <p className="text-xs font-medium text-mist">
-            Outstation rate: <span className="font-bold text-ink tabular-nums">{inr(data.policy.delivery_rate_per_km_paise)}/km</span> each way
+            Outstation delivery charges and transit times are confirmed before payment.
           </p>
         </div>
 
