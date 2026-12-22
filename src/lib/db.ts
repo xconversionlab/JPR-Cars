@@ -187,6 +187,9 @@ async function createSql(): Promise<Sql> {
  * both backends — define tables there, never inline in server functions.
  */
 export function getSql(): Promise<Sql> {
+  if (process.env.VERCEL_ENV === "production" && !databaseUrl) {
+    return Promise.reject(new Error("Production database is not configured."));
+  }
   sqlPromise ??= createSql().catch((err) => {
     sqlPromise = null; // don't memoize failures — let the next call retry
     throw err;
