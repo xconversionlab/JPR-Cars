@@ -6,6 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { computeQuote, settlementAmounts, type Policy, type PriceRow } from "./engine.ts";
 import { buildLedgerWorkbook, safeCsvRow, safeSpreadsheetCell } from "./reports.server.ts";
 import { isSafeImageUrl, validateVehicleImageUpload } from "./storage.server.ts";
+import { hashOtp, normalizeIndianPhone, safeEqualHex } from "./otp.server.ts";
 
 const BASE_POLICY: Policy = {
   gst_pct: 18,
@@ -29,6 +30,8 @@ const BASE_POLICY: Policy = {
   support_email: "",
   legal_name: "JPR Cars",
   operator: "XConversionLab",
+  hub_address: "Coimbatore",
+  terms_version: "2027-v1",
   currency: "INR",
 };
 
@@ -99,6 +102,46 @@ test("outstation delivery charges ₹15/km each way (out and back) plus 18% GST"
   assert.equal(collectionLine?.paise, 750000); // ₹7,500 back
   assert.equal(quote.taxablePaise, 250000 + 750000 + 750000);
   assert.equal(quote.gstPaise, Math.round(1750000 * 0.18));
+});
+
+test("separate pickup (hub) and return (outstation) legs price independently", () => {
+  const quote = computeQuote({
+    pickup: new Date("2027-01-10T04:30:00.000Z"),
+    returnAt: new Date("2027-01-11T04:30:00.000Z"),
+    price: BASE_PRICE,
+    depositPaise: 300000,
+    deliveryFeePaise: 0,
+    isHub: true,
+    distanceKm: 0,
+    transitHours: 0,
+    returnIsHub: false,
+    returnDistanceKm: 360, // Bengaluru basis
+    returnTransitHours: 6,
+    returnDeliveryFeePaise: 0,
+    fulfillment: "doorstep",
+    kmPlan: "fixed",
+    fuelPlan: "exclusive",
+    policy: BASE_POLICY,
+    seasons: [],
+    coupon: null,
+    open: "06:00",
+    close: "22:00",
+  });
+  assert.equal(quote.lines.find((l) => l.code === "delivery"), undefined);
+  assert.equal(quote.lines.find((l) => l.code === "collection")?.paise, 540000);
+});
+
+test("OTP phone normalization and salted HMAC comparison work cleanly", () => {
+  assert.equal(normalizeIndianPhone("98765 43210"), "+919876543210");
+  assert.equal(normalizeIndianPhone("+91-9876543210"), "+919876543210");
+  assert.equal(normalizeIndianPhone("09876543210"), "+919876543210");
+  assert.throws(() => normalizeIndianPhone("12345"), /valid 10-digit/);
+
+  const h1 = hashOtp("482913", "salt-a");
+  const h2 = hashOtp("482913", "salt-a");
+  const h3 = hashOtp("482913", "salt-b");
+  assert.equal(safeEqualHex(h1, h2), true);
+  assert.equal(safeEqualHex(h1, h3), false);
 });
 
 test("settlement computes extra km, fuel refill + ₹500 fee, speed tiers, cleaning, damage downtime, challan", () => {
@@ -214,7 +257,7 @@ test("image URL validator and PostgreSQL upload magic-byte check reject unsafe i
   }, /not a valid/);
 });
 
-test("migrations 0001-0009 leave only RS Puram hub + policies, disable Razorpay by default, and guard overlapping bookings", async () => {
+test("migrations 0001-0011 leave only Coimbatore hub + policies, disable external providers by default, allow challan payments, and guard overlapping awaiting_approval bookings", async () => {
   const db = new PGlite();
   const dir = path.resolve("migrations");
   const files = fs
@@ -223,17 +266,35 @@ test("migrations 0001-0009 leave only RS Puram hub + policies, disable Razorpay 
     .sort();
   assert.ok(files.includes("0008_clean_hub_and_policies_only.sql"));
   assert.ok(files.includes("0009_postgres_vehicle_images.sql"));
+  assert.ok(files.includes("0010_guest_booking_otp_payments.sql"));
+  assert.ok(files.includes("0011_coimbatore_only_hub.sql"));
   for (const file of files) {
     const sql = fs.readFileSync(path.join(dir, file), "utf8");
     await db.exec(sql);
   }
 
-  const rzp = await db.query<{ value: { enabled: boolean; keyId: string; webhookSecret: string } }>(
+  const rzp = await db.query<{ value: { enabled: boolean; keyId: string; keySecret: string; webhookSecret: string } }>(
     "select value from business_config where key = 'razorpay_settings'",
   );
   assert.equal(rzp.rows[0].value.enabled, false);
   assert.equal(rzp.rows[0].value.keyId, "");
+  assert.equal(rzp.rows[0].value.keySecret, "");
   assert.equal(rzp.rows[0].value.webhookSecret, "");
+
+  const sms = await db.query<{ value: { provider: string } }>(
+    "select value from business_config where key = 'sms_settings'",
+  );
+  assert.equal(sms.rows[0].value.provider, "disabled");
+
+  const notif = await db.query<{ value: { provider: string } }>(
+    "select value from business_config where key = 'notification_settings'",
+  );
+  assert.equal(notif.rows[0].value.provider, "disabled");
+
+  for (const table of ["otp_challenges", "otp_verifications", "notification_log"]) {
+    const c = await db.query<{ n: number }>(`select count(*)::int as n from ${table}`);
+    assert.equal(c.rows[0].n, 0);
+  }
 
   // Confirm PostgreSQL bytea round-trip for optimized vehicle image
   const jpeg = Buffer.alloc(48, 0xaa);
@@ -255,11 +316,14 @@ test("migrations 0001-0009 leave only RS Puram hub + policies, disable Razorpay 
   assert.equal(storedImg.rows[0].size_bytes, 48);
   await db.exec("delete from model_images where id = 'img-1'; delete from models where slug = 'img-car';");
 
-  const activeLocs = await db.query<{ id: string; is_hub: boolean }>(
-    "select id, is_hub from locations where active = true",
+  const activeLocs = await db.query<{ id: string; city: string; name: string; address: string; is_hub: boolean }>(
+    "select id, city, name, address, is_hub from locations where active = true",
   );
   assert.equal(activeLocs.rows.length, 1);
   assert.equal(activeLocs.rows[0].id, "cbe-rspuram");
+  assert.equal(activeLocs.rows[0].city, "Coimbatore");
+  assert.equal(activeLocs.rows[0].name, "Coimbatore");
+  assert.equal(activeLocs.rows[0].address, "Coimbatore");
   assert.equal(activeLocs.rows[0].is_hub, true);
 
   for (const table of ["models", "vehicles", "bookings", "reviews", "coupons", "seasons", "maintenance"]) {
@@ -272,6 +336,7 @@ test("migrations 0001-0009 leave only RS Puram hub + policies, disable Razorpay 
   assert.equal(pol.rows[0].value.delivery_rate_per_km_paise, 1500);
   assert.equal(pol.rows[0].value.fuel_service_fee_paise, 50000);
   assert.equal(pol.rows[0].value.gst_pct, 18);
+  assert.equal(pol.rows[0].value.hub_address, "Coimbatore");
 
   // Confirm duplicate / overlapping vehicle booking guard works via jpr_guard_booking trigger
   await db.exec(`
@@ -283,7 +348,13 @@ test("migrations 0001-0009 leave only RS Puram hub + policies, disable Razorpay 
     values ('b1', 'JPR-TEST-1', 'web', 'test-car', 'v1', 'cbe-rspuram',
             '2027-02-10T04:30:00Z', '2027-02-11T04:30:00Z',
             '2027-02-10T04:30:00Z', '2027-02-11T13:30:00Z',
-            'self', 'fixed', 'exclusive', '{}'::jsonb, 'confirmed');
+            'self', 'fixed', 'exclusive', '{}'::jsonb, 'awaiting_approval');
+  `);
+
+  // Ensure payments.kind = 'challan' is accepted after migration 0010
+  await db.exec(`
+    insert into payments (id, booking_id, amount_paise, kind, status)
+    values ('p-challan-1', 'b1', 50000, 'challan', 'initiated');
   `);
 
   await assert.rejects(

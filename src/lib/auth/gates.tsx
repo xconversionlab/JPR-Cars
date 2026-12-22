@@ -5,7 +5,7 @@ import { resolveSignInGateState } from "./sign-in-gate";
 import { useCurrentUser, useCurrentUserState } from "./use-current-user";
 
 /** Where `RedirectToSignIn` sends signed-out visitors. */
-export const SIGN_IN_PATH = "/login";
+export const SIGN_IN_PATH = "/admin";
 
 /** Render children only when a user is signed in. */
 export function SignedIn({ children }: { children: ReactNode }) {
@@ -44,6 +44,7 @@ export function SignInButtons() {
     <div className="flex w-full max-w-sm flex-col gap-2">
       <Link
         to={SIGN_IN_PATH}
+        search={{ section: "desk", id: "" }}
         className="w-full cursor-pointer rounded-md border border-neutral-300 px-4 py-2 text-center hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
       >
         Sign in with email

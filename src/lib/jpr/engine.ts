@@ -33,6 +33,8 @@ export type Policy = {
   max_days: number;
   support_phone: string;
   support_email: string;
+  hub_address: string;
+  terms_version: string;
   legal_name: string;
   operator: string;
   currency: string;
@@ -152,7 +154,7 @@ const NUM_KEYS = [
 ] as const;
 
 const STR_KEYS = ["legal_name", "operator", "currency"] as const;
-const OPT_STR_KEYS = ["support_phone", "support_email"] as const;
+const OPT_STR_KEYS = ["support_phone", "support_email", "hub_address", "terms_version"] as const;
 
 export function asPolicy(value: unknown): Policy {
   if (!value || typeof value !== "object") {
@@ -178,6 +180,8 @@ export function asPolicy(value: unknown): Policy {
     ...o,
     support_phone: typeof o.support_phone === "string" ? o.support_phone : "",
     support_email: typeof o.support_email === "string" ? o.support_email : "",
+    hub_address: typeof o.hub_address === "string" && o.hub_address.trim() ? o.hub_address : "Coimbatore",
+    terms_version: typeof o.terms_version === "string" && o.terms_version.trim() ? o.terms_version : "2027.1",
   } as Policy;
 }
 
@@ -190,6 +194,10 @@ export function computeQuote(input: {
   isHub: boolean;
   distanceKm: number;
   transitHours: number;
+  returnIsHub?: boolean;
+  returnDistanceKm?: number;
+  returnTransitHours?: number;
+  returnDeliveryFeePaise?: number;
   fulfillment: "doorstep" | "self";
   kmPlan: "fixed" | "unlimited";
   fuelPlan: "inclusive" | "exclusive";
@@ -282,14 +290,20 @@ export function computeQuote(input: {
     couponCode = input.coupon.code;
   }
 
-  // Coimbatore hub collection is free; outstation deliveries pay published charge out and back.
-  const eachWayPaise = input.isHub
+  // Coimbatore hub collection is free; outstation legs pay published charge out and/or back.
+  const delivery = input.isHub
     ? 0
     : input.distanceKm > 0
       ? input.distanceKm * input.policy.delivery_rate_per_km_paise
       : input.deliveryFeePaise;
-  const delivery = eachWayPaise;
-  const collection = eachWayPaise;
+  const retIsHub = input.returnIsHub ?? input.isHub;
+  const retDistKm = input.returnDistanceKm ?? input.distanceKm;
+  const retFallbackFee = input.returnDeliveryFeePaise ?? input.deliveryFeePaise;
+  const collection = retIsHub
+    ? 0
+    : retDistKm > 0
+      ? retDistKm * input.policy.delivery_rate_per_km_paise
+      : retFallbackFee;
   const taxable = rental - discount + delivery + collection;
   const gstPaise = Math.round(taxable * (input.policy.gst_pct / 100));
   const rentTotal = taxable + gstPaise;
@@ -319,9 +333,9 @@ export function computeQuote(input: {
     includedKm: input.kmPlan === "unlimited" ? null : input.price.included_km_per_day * billingDays,
     extraKmPaise: input.price.extra_km_paise,
     weekendSurchargePct: input.price.weekend_surcharge_pct,
-    isHub: input.isHub,
-    distanceKm: input.distanceKm,
-    transitHours: input.transitHours,
+    isHub: input.isHub && (input.returnIsHub ?? input.isHub),
+    distanceKm: Math.max(input.distanceKm, input.returnDistanceKm ?? input.distanceKm),
+    transitHours: Math.max(input.transitHours, input.returnTransitHours ?? input.transitHours),
     deliveryRatePerKmPaise: input.policy.delivery_rate_per_km_paise,
   };
 }

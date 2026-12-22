@@ -1,12 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
-import { SignedIn, SignedOut, UserButton } from "@/lib/auth/gates";
-import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useI18n } from "@/lib/jpr/i18n";
 
-const DEFAULT_FLEET_SEARCH = {
+export const DEFAULT_FLEET_SEARCH = {
   location: "",
+  returnLocation: "",
   pickup: "",
   returnAt: "",
   category: "",
@@ -33,76 +32,59 @@ export function BrandLogo({ className = "h-10" }: { className?: string }) {
 
 export function Shell({ children }: { children: ReactNode }) {
   const { t, locale, setLocale } = useI18n();
-  const { isPending } = useCurrentUserState();
   const [open, setOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen flex-col bg-platinum text-ink">
       <header className="no-print sticky top-0 z-30 border-b border-white/10 bg-obsidian/95 text-platinum backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link to="/" className="flex shrink-0 items-center gap-2.5" onClick={() => setOpen(false)}>
+          <Link to="/" className="flex shrink-0 items-center transition-opacity hover:opacity-90" onClick={() => setOpen(false)}>
             <BrandLogo className="h-9 sm:h-10" />
-            <span className="hidden text-xs font-semibold tracking-[0.2em] text-silver uppercase lg:inline">
-              Self-Drive
-            </span>
           </Link>
 
-          <nav className="hidden items-center gap-7 text-sm font-medium text-silver md:flex">
+          <nav className="hidden items-center gap-8 text-sm font-medium text-silver md:flex">
             <Link
               to="/fleet"
               search={DEFAULT_FLEET_SEARCH}
-              className="transition-colors hover:text-paper"
+              className="shrink-0 whitespace-nowrap transition-colors hover:text-paper"
               activeProps={{ className: "text-paper font-semibold" }}
             >
               {t("Fleet")}
             </Link>
             <Link
               to="/policies"
-              className="transition-colors hover:text-paper"
+              className="shrink-0 whitespace-nowrap transition-colors hover:text-paper"
               activeProps={{ className: "text-paper font-semibold" }}
             >
-              {t("Policies")}
+              {t("Terms")}
             </Link>
             <Link
               to="/support"
-              className="transition-colors hover:text-paper"
+              className="shrink-0 whitespace-nowrap transition-colors hover:text-paper"
               activeProps={{ className: "text-paper font-semibold" }}
             >
               {t("Support")}
             </Link>
-            <Link
-              to="/ops"
-              search={{ section: "desk", id: "" }}
-              className="transition-colors hover:text-paper"
-              activeProps={{ className: "text-paper font-semibold" }}
-            >
-              {t("Operations")}
-            </Link>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
             <button
               type="button"
-              className="px-2 py-1 text-xs font-semibold tracking-[0.12em] text-silver uppercase transition-colors hover:text-paper"
+              className="shrink-0 whitespace-nowrap px-2 py-1 text-xs font-semibold tracking-[0.12em] text-silver uppercase transition-colors hover:text-paper"
               onClick={() => setLocale(locale === "en" ? "ta" : "en")}
             >
               {locale === "en" ? "தமிழ்" : "EN"}
             </button>
-            {isPending ? <span className="h-8 w-8 rounded-full bg-panel" /> : null}
-            <SignedOut>
-              <Link
-                to="/login"
-                className="inline-flex h-9 items-center border border-white/25 bg-panel px-3.5 text-xs font-semibold tracking-[0.04em] text-platinum transition-colors hover:border-silver hover:bg-graphite"
-              >
-                {t("Sign in")}
-              </Link>
-            </SignedOut>
-            <SignedIn>
-              <UserButton />
-            </SignedIn>
+            <Link
+              to="/fleet"
+              search={DEFAULT_FLEET_SEARCH}
+              className="hidden h-9 shrink-0 whitespace-nowrap items-center justify-center bg-platinum px-4 text-xs font-semibold tracking-[0.04em] text-obsidian transition-colors hover:bg-paper sm:inline-flex"
+            >
+              {t("Book a car")}
+            </Link>
             <button
               type="button"
-              className="inline-flex h-9 w-9 items-center justify-center border border-white/15 text-platinum md:hidden"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-white/15 text-platinum transition-colors hover:border-white/35 md:hidden"
               aria-label="Menu"
               aria-expanded={open}
               onClick={() => setOpen((v) => !v)}
@@ -117,39 +99,31 @@ export function Shell({ children }: { children: ReactNode }) {
             <Link
               to="/fleet"
               search={DEFAULT_FLEET_SEARCH}
-              className="block border-b border-white/5 py-2.5 text-sm font-medium text-silver hover:text-paper"
+              className="block border-b border-white/5 py-2.5 text-sm font-medium text-silver transition-colors hover:text-paper"
               onClick={() => setOpen(false)}
             >
               {t("Fleet")}
             </Link>
             <Link
               to="/policies"
-              className="block border-b border-white/5 py-2.5 text-sm font-medium text-silver hover:text-paper"
+              className="block border-b border-white/5 py-2.5 text-sm font-medium text-silver transition-colors hover:text-paper"
               onClick={() => setOpen(false)}
             >
-              {t("Policies")}
+              {t("Terms")}
             </Link>
             <Link
               to="/support"
-              className="block border-b border-white/5 py-2.5 text-sm font-medium text-silver hover:text-paper"
+              className="block border-b border-white/5 py-2.5 text-sm font-medium text-silver transition-colors hover:text-paper"
               onClick={() => setOpen(false)}
             >
               {t("Support")}
             </Link>
             <Link
-              to="/account"
-              className="block border-b border-white/5 py-2.5 text-sm font-medium text-silver hover:text-paper"
+              to="/bookings/lookup"
+              className="block py-2.5 text-sm font-medium text-silver transition-colors hover:text-paper"
               onClick={() => setOpen(false)}
             >
-              {t("Account")}
-            </Link>
-            <Link
-              to="/ops"
-              search={{ section: "desk", id: "" }}
-              className="block py-2.5 text-sm font-medium text-silver hover:text-paper"
-              onClick={() => setOpen(false)}
-            >
-              {t("Operations")}
+              {t("Find booking")}
             </Link>
           </nav>
         ) : null}
@@ -164,20 +138,21 @@ export function Shell({ children }: { children: ReactNode }) {
               <BrandLogo className="h-9" />
               <div className="text-xs text-silver/80">
                 <p className="font-semibold text-platinum">JPR Cars</p>
-                <p className="mt-0.5">Self-drive hire · RS Puram Hub</p>
+                <p className="mt-0.5">Self-drive hire · Coimbatore</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-6 text-sm font-medium">
-              <Link to="/fleet" search={DEFAULT_FLEET_SEARCH} className="hover:text-paper">{t("Fleet")}</Link>
-              <Link to="/policies" className="hover:text-paper">{t("Policies")}</Link>
-              <Link to="/support" className="hover:text-paper">{t("Support")}</Link>
-              <Link to="/account" className="hover:text-paper">{t("Account")}</Link>
+              <Link to="/fleet" search={DEFAULT_FLEET_SEARCH} className="whitespace-nowrap transition-colors hover:text-paper">{t("Fleet")}</Link>
+              <Link to="/policies" className="whitespace-nowrap transition-colors hover:text-paper">{t("Terms")}</Link>
+              <Link to="/support" className="whitespace-nowrap transition-colors hover:text-paper">{t("Support")}</Link>
+              <Link to="/bookings/lookup" className="whitespace-nowrap transition-colors hover:text-paper">{t("Find booking")}</Link>
+              <Link to="/admin" search={{ section: "desk", id: "" }} className="whitespace-nowrap text-silver/70 transition-colors hover:text-paper">{t("Admin")}</Link>
             </div>
           </div>
           <div className="mt-8 flex flex-col gap-2 border-t border-white/10 pt-5 text-xs text-silver/70 sm:flex-row sm:items-center sm:justify-between">
             <p>© {new Date().getFullYear()} JPR Cars. {t("All rights reserved.")}</p>
             <p>
-              Powered by —{" "}
+              Powered by{" "}
               <a
                 href="https://xconversionlab.com"
                 target="_blank"

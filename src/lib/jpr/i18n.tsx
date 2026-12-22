@@ -212,6 +212,22 @@ const ta: Record<string, string> = {
   "Base fare": "அடிப்படை வாடகை",
   "Weekend surcharge": "வார இறுதி கூடுதல் கட்டணம்",
   "Seasonal surcharge": "பருவகாலக் கட்டணம்",
+  Terms: "விதிகள்",
+  "Book a car": "கார் முன்பதிவு",
+  "Find booking": "முன்பதிவைக் காண",
+  Admin: "நிர்வாகம்",
+  "Primary self-drive hub": "முதன்மை சுய ஓட்டுநர் மையம்",
+  "Direct pickup and return": "நேரடி எடுப்பு மற்றும் திருப்பம்",
+  "Free hub pickup": "இலவச மைய எடுப்பு",
+  "Free hub return": "இலவச மைய திருப்பம்",
+  "Free pickup & return": "இலவச எடுப்பு & திருப்பம்",
+  "Browse fleet": "வாகனங்களைக் காண",
+  "Rental terms": "வாடகை விதிகள்",
+  "Select car": "காரை தேர்வு செய்",
+  "View all": "அனைத்தும்",
+  "Pickup location": "எடுப்பு இடம்",
+  "Return location": "திருப்பும் இடம்",
+  "All rights reserved.": "அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.",
 };
 
 type Locale = "en" | "ta";

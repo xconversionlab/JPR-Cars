@@ -25,22 +25,22 @@ function PoliciesPage() {
   const sections = [
     {
       title: t("Pickup and delivery"),
-      body: `RS Puram hub pickup is free. Outstation deliveries are driven out and back at ${inr(policy.delivery_rate_per_km_paise)}/km of the one-way distance each way, and the car is blocked for that road transit time.`,
+      body: `Hub pickup and return (${policy.hub_address || "Coimbatore"}) are free. Outstation deliveries are billed at ${inr(policy.delivery_rate_per_km_paise)}/km each way and require approval of charges and lead time before payment.`,
       list: locations.map((l) =>
-        `${l.city}: ${l.is_hub ? t("Free pickup") : `${l.distance_km} km · ${l.transit_hours} h each way · ${inr(l.distance_km * policy.delivery_rate_per_km_paise)} each way`}`,
+        `${l.city}: ${l.is_hub ? t("Free pickup & return") : `${l.distance_km} km · ${l.transit_hours} h each way · ${inr(l.distance_km * policy.delivery_rate_per_km_paise)} each way`}`,
       ),
     },
     {
       title: t("Refundable security deposit"),
-      body: `${inr(policy.default_deposit_paise)} standard deposit, refunded after the final bill less anything still due. GST is not applied to the deposit.`,
+      body: `${inr(policy.default_deposit_paise)} standard deposit, refunded after the final inspection less any additional dues. GST is not charged on the deposit.`,
     },
     {
       title: t("Distance and road time"),
-      body: "300 km included per 24 hours; extra kilometre charges apply per model tariff (standard ₹8/km). Extensions use the same tariff and extend the road-time block.",
+      body: "300 km included per 24 hours; extra kilometre charges apply per model tariff (standard ₹8/km). Extensions follow the same tariff and extend the vehicle block.",
     },
     {
       title: t("Fuel return"),
-      body: `Fuel must be returned at the handover level. If not, the customer pays the refill cost plus ${inr(policy.fuel_service_fee_paise)}.`,
+      body: `Fuel must be returned at the handover level. If returned short, the refill cost plus ${inr(policy.fuel_service_fee_paise)} service fee applies.`,
     },
     {
       title: t("Speed limit"),
@@ -48,11 +48,11 @@ function PoliciesPage() {
     },
     {
       title: t("Cabin and cleaning"),
-      body: t("No smoking, no alcohol, no pets inside the vehicle. Cleaning is charged if the car is returned dirty."),
+      body: t("No smoking, no alcohol, no pets inside the vehicle. Cleaning charges apply if the car is returned dirty."),
     },
     {
       title: t("Damage and downtime"),
-      body: "New damage is charged to the customer, including downtime at the vehicle's daily tariff. Accident-scene photographs are required when it is safe to take them.",
+      body: "New damage is charged to the customer, including downtime at the vehicle's daily tariff. Accident-scene photographs are required when safe to take.",
     },
     {
       title: t("Traffic challans"),
@@ -71,8 +71,8 @@ function PoliciesPage() {
       body: `${policy.gst_pct}% GST applied to the taxable fare only, never to the refundable security deposit.`,
     },
     {
-      title: "Holds",
-      body: `${policy.reservation_hold_minutes} minutes while licence/ID documents are uploaded, then ${policy.payment_hold_hours} hours while the desk confirms the payment reference.`,
+      title: t("Booking confirmation"),
+      body: `Reservations require mobile OTP verification and acceptance of these terms (${policy.terms_version || "v1"}). Payment hold window is ${policy.payment_hold_hours} hours; confirmed bookings are finalised only after server-side payment verification.`,
     },
   ];
 
@@ -80,10 +80,12 @@ function PoliciesPage() {
     <Shell>
       <div className="bg-obsidian text-platinum">
         <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
-          <p className="text-xs font-bold tracking-[0.2em] text-silver uppercase">{policy.legal_name}</p>
-          <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-paper sm:text-5xl">{t("Published terms")}</h1>
+          <p className="text-xs font-bold tracking-[0.2em] text-silver uppercase">
+            {policy.legal_name} · {policy.terms_version || "v1"}
+          </p>
+          <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-paper sm:text-5xl">{t("Rental terms")}</h1>
           <p className="mt-3 max-w-xl text-sm text-silver">
-            {t("Every fee below is read from the operations desk. The website does not keep a private copy.")}
+            Every tariff rule below is loaded directly from the live operations configuration.
           </p>
         </div>
       </div>
@@ -114,6 +116,7 @@ function PoliciesPage() {
 
         <section className="mt-6 border border-line bg-paper p-6 text-sm">
           <h2 className="text-lg font-extrabold tracking-tight text-ink">{t("Roadside and the desk")}</h2>
+          {policy.hub_address ? <p className="mt-2 text-mist">{policy.hub_address}</p> : null}
           {policy.support_phone ? <p className="mt-2 font-semibold tabular-nums">{policy.support_phone}</p> : null}
           {policy.support_email ? <p className="font-semibold">{policy.support_email}</p> : null}
           <p className="mt-3">

@@ -1,0 +1,1 @@
+import{Dt as e,Tt as t}from"./index-CjbzNy1c.js";var n=e(),r=()=>n.jsx(t,{to:`/admin`,search:{section:`desk`,id:``},replace:!0});export{r as component};

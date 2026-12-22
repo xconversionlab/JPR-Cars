@@ -60,6 +60,7 @@ export function lineLabel(code: string) {
 export function statusLabel(status: string) {
   const labels: Record<string, string> = {
     reserved: "Reserved",
+    awaiting_approval: "Awaiting delivery approval",
     verification: "Verification",
     verification_rejected: "Documents rejected",
     payment_due: "Payment due",

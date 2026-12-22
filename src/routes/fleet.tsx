@@ -7,6 +7,7 @@ import { CarImage, Shell, ghostBtn, primaryBtn } from "@/components/jpr/shell";
 
 type FleetSearch = {
   location: string;
+  returnLocation: string;
   pickup: string;
   returnAt: string;
   category: string;
@@ -21,6 +22,7 @@ type FleetSearch = {
 function readSearch(search: Record<string, unknown>): FleetSearch {
   return {
     location: typeof search.location === "string" ? search.location : "",
+    returnLocation: typeof search.returnLocation === "string" ? search.returnLocation : "",
     pickup: typeof search.pickup === "string" ? search.pickup : "",
     returnAt: typeof search.returnAt === "string" ? search.returnAt : "",
     category: typeof search.category === "string" ? search.category : "",
@@ -40,7 +42,7 @@ export const Route = createFileRoute("/fleet")({
   head: () => ({
     meta: [
       { title: "Fleet — JPR Cars" },
-      { name: "description", content: "Self-drive hatchbacks, sedans, SUVs and 7-seater MUVs from JPR Cars." },
+      { name: "description", content: "Self-drive hatchbacks, sedans, SUVs and 7-seater MUVs with live availability and upfront tariff." },
     ],
   }),
   component: FleetPage,
@@ -51,7 +53,9 @@ function FleetPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const { t } = useI18n();
-  const selectedLoc = data.locations.find((l) => l.id === search.location) ?? data.locations[0];
+  const pickupLoc = data.locations.find((l) => l.id === search.location) ?? data.locations[0];
+  const returnLoc = data.locations.find((l) => l.id === (search.returnLocation || search.location)) ?? pickupLoc;
+  const isOutstation = Boolean((pickupLoc && !pickupLoc.is_hub) || (returnLoc && !returnLoc.is_hub));
   const set = (patch: Partial<FleetSearch>) => {
     void navigate({ to: "/fleet", search: { ...search, ...patch } });
   };
@@ -63,7 +67,7 @@ function FleetPage() {
           <p className="text-xs font-bold tracking-[0.2em] text-silver uppercase">Self-Drive Catalogue</p>
           <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-paper sm:text-5xl">{t("Fleet")}</h1>
           <p className="mt-2 max-w-xl text-sm text-silver">
-            Live availability calculated on the server including outstation transit time blocks.
+            Live availability calculated on the server including outstation delivery transit blocks.
           </p>
         </div>
       </div>
@@ -71,29 +75,55 @@ function FleetPage() {
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-12">
         <aside className="lg:col-span-3">
           <form className="space-y-4 border border-line bg-paper p-5" onSubmit={(e) => e.preventDefault()}>
-            <h2 className="text-xs font-bold tracking-[0.14em] text-ink uppercase">Filters</h2>
+            <h2 className="text-xs font-bold tracking-[0.14em] text-ink uppercase">Route & Filters</h2>
             <label className="block text-sm">
-              <span className="mb-1.5 block text-xs font-semibold tracking-[0.04em] text-mist uppercase">{t("City")}</span>
+              <span className="mb-1.5 block text-xs font-semibold tracking-[0.04em] text-mist uppercase">{t("Pickup location")}</span>
               <select
                 className="h-11 w-full border border-line bg-platinum px-3 text-sm font-medium outline-none focus:border-obsidian"
                 value={search.location}
                 onChange={(e) => {
                   const next = data.locations.find((l) => l.id === e.target.value);
-                  set({ location: e.target.value, fulfillment: next?.is_hub ? "self" : "doorstep" });
+                  const retId = search.returnLocation || e.target.value;
+                  const ret = data.locations.find((l) => l.id === retId);
+                  set({
+                    location: e.target.value,
+                    returnLocation: retId,
+                    fulfillment: next?.is_hub && (ret?.is_hub ?? true) ? "self" : "doorstep",
+                  });
                 }}
               >
-                <option value="">{t("Any")}</option>
+                <option value="">{t("Hub default")}</option>
                 {data.locations.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.city} — {l.is_hub ? t("Free pickup") : `${inr(l.distance_km * data.policy.delivery_rate_per_km_paise)} each way`}
+                    {l.city} — {l.is_hub ? t("Free") : `${inr(l.distance_km * data.policy.delivery_rate_per_km_paise)}`}
                   </option>
                 ))}
               </select>
             </label>
-            {selectedLoc && !selectedLoc.is_hub ? (
+            <label className="block text-sm">
+              <span className="mb-1.5 block text-xs font-semibold tracking-[0.04em] text-mist uppercase">{t("Return location")}</span>
+              <select
+                className="h-11 w-full border border-line bg-platinum px-3 text-sm font-medium outline-none focus:border-obsidian"
+                value={search.returnLocation || search.location}
+                onChange={(e) => {
+                  const ret = data.locations.find((l) => l.id === e.target.value);
+                  set({
+                    returnLocation: e.target.value,
+                    fulfillment: (pickupLoc?.is_hub ?? true) && (ret?.is_hub ?? true) ? "self" : "doorstep",
+                  });
+                }}
+              >
+                <option value="">{t("Same as pickup")}</option>
+                {data.locations.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.city} — {l.is_hub ? t("Free") : `${inr(l.distance_km * data.policy.delivery_rate_per_km_paise)}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {isOutstation ? (
               <p className="border border-line bg-platinum p-3 text-xs text-mist tabular-nums">
-                {selectedLoc.city}: {selectedLoc.distance_km} km ({selectedLoc.transit_hours} h {t("Road-time block")} each way) ·{" "}
-                {inr(selectedLoc.distance_km * data.policy.delivery_rate_per_km_paise)} each way
+                Outstation delivery requires team approval of transportation charges and lead time before payment.
               </p>
             ) : null}
             <label className="block text-sm">
@@ -136,16 +166,16 @@ function FleetPage() {
                 alt="JPR Cars"
                 className="mx-auto h-12 w-auto bg-black p-1"
               />
-              <h2 className="mt-5 text-2xl font-extrabold tracking-tight text-ink">No vehicles published yet</h2>
+              <h2 className="mt-5 text-2xl font-extrabold tracking-tight text-ink">No vehicles match your search</h2>
               <p className="mx-auto mt-2 max-w-md text-sm text-mist">
-                Sample listings have been cleared so only real, inspected vehicles appear here. Operators can add models, pricing, photos, and registrations in Operations.
+                Adjust your filters or check back shortly as newly inspected vehicles are published to the live fleet.
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <Link to="/ops" search={{ section: "fleet", id: "" }} className={primaryBtn}>
-                  Manage Fleet
-                </Link>
                 <Link to="/policies" className={ghostBtn}>
                   View Rental Terms
+                </Link>
+                <Link to="/support" className={primaryBtn}>
+                  Contact desk
                 </Link>
               </div>
             </div>
@@ -182,13 +212,17 @@ function FleetPage() {
                       to="/cars/$slug"
                       params={{ slug: car.slug }}
                       search={{
-                        ...search,
                         location: search.location || data.locations[0]?.id || "",
-                        fulfillment: (selectedLoc?.is_hub ?? true) ? "self" : "doorstep",
+                        returnLocation: search.returnLocation || search.location || data.locations[0]?.id || "",
+                        pickup: data.window.pickup,
+                        returnAt: data.window.returnAt,
+                        kmPlan: search.kmPlan,
+                        fuelPlan: search.fuelPlan,
+                        fulfillment: isOutstation ? "doorstep" : "self",
                         coupon: "",
                       }}
                     >
-                      {t("Reserve")}
+                      {t("Select car")}
                       <ArrowRight className="ml-2 size-4" />
                     </Link>
                   </div>

@@ -75,11 +75,11 @@ function mapDb(error: unknown): never {
   const msg = error instanceof Error ? error.message : String(error);
   if (msg.includes("vehicle_overlap")) throw new Error("That vehicle is already committed for those times.");
   if (msg.includes("vehicle_maintenance")) throw new Error("That vehicle is in service during those times.");
-  if (msg.includes("none_available")) throw new Error("No car of that model is free at this desk for those times.");
-  if (msg.includes("coupon_used")) throw new Error("You have already used this coupon.");
+  if (msg.includes("none_available")) throw new Error("No car of that model is free for those dates and times.");
+  if (msg.includes("coupon_used")) throw new Error("This coupon has already been used.");
   if (msg.includes("coupon_exhausted")) throw new Error("This coupon can no longer be applied.");
   if (msg.includes("payment_reference_required")) throw new Error("Enter the payment reference from the transfer.");
-  if (msg.includes("idempotency_conflict")) throw new Error("This reservation key belongs to another driver.");
+  if (msg.includes("idempotency_conflict")) throw new Error("This booking key belongs to another customer.");
   if (msg.includes("bad_window")) throw new Error("Return must be after pickup.");
   throw error instanceof Error ? error : new Error(msg);
 }
@@ -114,51 +114,46 @@ async function bump(sql: Sql, bucket: string, limit: number) {
   `;
   if (num(rows[0]?.hits) > limit) throw new Error("Too many requests. Wait a minute and try again.");
 }
+
 async function sweep(sql: Sql) {
-  const rows = await sql<{ id: string; from_status: string; customer_user_id: string | null; public_code: string }>`
+  const rows = await sql<{ id: string; from_status: string }>`
     with due as (
-      select id, status, customer_user_id, public_code from bookings
-      where status in ('reserved', 'payment_due') and expires_at is not null and expires_at < now()
+      select id, status from bookings
+      where status in ('reserved', 'awaiting_approval', 'payment_due')
+        and expires_at is not null and expires_at < now()
     )
     update bookings b set status = 'expired', updated_at = now()
     from due where b.id = due.id
-    returning b.id, due.status as from_status, b.customer_user_id, b.public_code
+    returning b.id, due.status as from_status
   `;
   for (const row of rows) {
     await sql`insert into booking_events (id, booking_id, actor_id, from_status, to_status, note)
-      values (${crypto.randomUUID()}, ${row.id}, 'system', ${row.from_status}, 'expired', 'The hold ended before the next step.')`;
-    if (row.customer_user_id) {
-      await sql`insert into notifications (id, user_id, title, body, href) values (
-        ${crypto.randomUUID()}, ${row.customer_user_id}, 'Reservation expired',
-        ${`${row.public_code} was released because the hold ended.`}, ${`/bookings/${row.id}`}
-      )`;
-    }
+      values (${crypto.randomUUID()}, ${row.id}, 'system', ${row.from_status}, 'expired', 'The hold ended before payment or approval.')`;
   }
 }
+
 async function audit(sql: Sql, actor: string, action: string, entity: string, entityId: string, detail: unknown) {
   await sql`insert into audit_log (actor_id, action, entity, entity_id, detail)
     values (${actor}, ${action}, ${entity}, ${entityId}, ${JSON.stringify(detail)}::jsonb)`;
 }
-async function notify(sql: Sql, userId: string | null, title: string, body: string, href: string) {
-  if (!userId) return;
-  await sql`insert into notifications (id, user_id, title, body, href)
-    values (${crypto.randomUUID()}, ${userId}, ${title}, ${body}, ${href})`;
-}
+
 async function event(sql: Sql, bookingId: string, actor: string, from: string | null, to: string, note: string) {
   await sql`insert into booking_events (id, booking_id, actor_id, from_status, to_status, note)
     values (${crypto.randomUUID()}, ${bookingId}, ${actor}, ${from}, ${to}, ${note})`;
 }
+
 async function loadPolicy(sql: Sql) {
   const rows = await sql<{ value: unknown }>`select value from business_config where key = 'policies'`;
   return asPolicy(rows[0]?.value);
 }
+
 async function ensureProfile(sql: Sql, userId: string) {
   const users = await sql<{ name: string; email: string }>`
     select "name" as name, "email" as email from "user" where "id" = ${userId}
   `;
   await sql`
     insert into profiles (user_id, email, display_name)
-    values (${userId}, ${users[0]?.email ?? ""}, ${users[0]?.name ?? "Driver"})
+    values (${userId}, ${users[0]?.email ?? ""}, ${users[0]?.name ?? "Admin"})
     on conflict (user_id) do update set email = excluded.email
   `;
   const rows = await sql<{
@@ -166,17 +161,33 @@ async function ensureProfile(sql: Sql, userId: string) {
   }>`select user_id, email, display_name, phone, locale, role, licence_number from profiles where user_id = ${userId}`;
   return rows[0];
 }
+
 async function requireAdmin(sql: Sql, userId: string) {
   const profile = await ensureProfile(sql, userId);
-  if (profile.role !== "admin") throw new Error("You do not have operations access.");
+  if (profile.role !== "admin") throw new Error("You do not have administrator access.");
   return profile;
 }
-function blockWindow(pickup: Date, returnAt: Date, transitHours: number) {
-  const shift = Math.max(0, transitHours) * 3_600_000;
+
+async function owned(sql: Sql, userId: string) {
+  return requireAdmin(sql, userId);
+}
+
+function blockWindow(pickup: Date, returnAt: Date, pickupTransitHours: number, returnTransitHours: number) {
   return {
-    blockStart: new Date(pickup.getTime() - shift),
-    blockEnd: new Date(returnAt.getTime() + shift),
+    blockStart: new Date(pickup.getTime() - Math.max(0, pickupTransitHours) * 3_600_000),
+    blockEnd: new Date(returnAt.getTime() + Math.max(0, returnTransitHours) * 3_600_000),
   };
+}
+
+async function verifyBookingToken(sql: Sql, bookingId: string, token: string): Promise<boolean> {
+  if (!token || token.length < 20) return false;
+  const rows = await sql<{ access_token_hash: string | null }>`
+    select access_token_hash from bookings where id = ${bookingId}
+  `;
+  const stored = rows[0]?.access_token_hash;
+  if (!stored) return false;
+  const { hashToken, safeEqualHex } = await import("./otp.server");
+  return safeEqualHex(hashToken(token), stored);
 }
 
 async function countFree(sql: Sql, model: string, blockStart: Date, blockEnd: Date) {
@@ -187,7 +198,7 @@ async function countFree(sql: Sql, model: string, blockStart: Date, blockEnd: Da
       and (l.is_hub = true or v.location_id = 'cbe-rspuram')
       and not exists (
         select 1 from bookings b where b.vehicle_id = v.id
-          and b.status in ('reserved','verification','payment_due','confirmed','preparing','handover','active','returned','inspection')
+          and b.status in ('reserved','awaiting_approval','verification','payment_due','confirmed','preparing','handover','active','returned','inspection')
           and coalesce(b.block_start_at, b.pickup_at) < ${blockEnd.toISOString()}::timestamptz
           and coalesce(b.block_end_at, b.return_at) > ${blockStart.toISOString()}::timestamptz
       )
@@ -212,9 +223,9 @@ async function loadLocations(sql: Sql) {
 }
 
 async function priceFor(sql: Sql, input: {
-  model: string; location: string; pickup: Date; returnAt: Date;
+  model: string; location: string; returnLocation?: string; pickup: Date; returnAt: Date;
   kmPlan: "fixed" | "unlimited"; fuelPlan: "inclusive" | "exclusive"; fulfillment: "doorstep" | "self";
-  coupon: string; userId: string | null;
+  coupon: string;
 }) {
   const models = await sql<{
     slug: string; name: string; deposit_paise: number; active: boolean; hero_image: string;
@@ -231,14 +242,20 @@ async function priceFor(sql: Sql, input: {
   `;
   const model = models[0];
   if (!model || !model.active) throw new Error("That car is not on the fleet.");
-  const locs = await sql<{
+
+  const retLocId = input.returnLocation || input.location;
+  const locRows = await sql<{
     id: string; delivery_fee_paise: number; operating_open: string; operating_close: string; active: boolean;
     name: string; city: string; is_hub: boolean; distance_km: number; transit_hours: number;
   }>`select id, delivery_fee_paise, operating_open, operating_close, active, name, city,
             is_hub, distance_km, transit_hours
-     from locations where id = ${input.location}`;
-  const location = locs[0];
-  if (!location || !location.active) throw new Error("Choose a collection or delivery city.");
+     from locations where id in (${input.location}, ${retLocId})`;
+
+  const pickupLoc = locRows.find((l) => l.id === input.location);
+  const returnLoc = locRows.find((l) => l.id === retLocId) ?? pickupLoc;
+  if (!pickupLoc || !pickupLoc.active) throw new Error("Choose a valid pickup location.");
+  if (!returnLoc || !returnLoc.active) throw new Error("Choose a valid return location.");
+
   const policy = await loadPolicy(sql);
   const seasons = await sql<SeasonRow>`
     select name, starts_on::text as starts_on, ends_on::text as ends_on, surcharge_pct
@@ -254,37 +271,37 @@ async function priceFor(sql: Sql, input: {
         and (ends_at is null or ends_at >= now())
     `;
     if (!rows[0]) throw new Error("That coupon is not active.");
-    if (input.userId) {
-      const used = await sql<{ n: number }>`
-        select count(*)::int as n from coupon_redemptions where code = ${code} and user_id = ${input.userId}
-      `;
-      if (num(used[0]?.n) >= rows[0].per_user) throw new Error("You have already used this coupon.");
-    }
     coupon = rows[0];
   }
+
   const price: PriceRow = model;
-  const effectiveFulfillment = location.is_hub ? "self" : "doorstep";
+  const isOutstation = !pickupLoc.is_hub || !returnLoc.is_hub;
+  const effectiveFulfillment = isOutstation ? "doorstep" : "self";
   const quote = computeQuote({
     pickup: input.pickup,
     returnAt: input.returnAt,
     price,
     depositPaise: model.deposit_paise || policy.default_deposit_paise,
-    deliveryFeePaise: location.delivery_fee_paise,
-    isHub: location.is_hub,
-    distanceKm: location.distance_km,
-    transitHours: location.transit_hours,
+    deliveryFeePaise: pickupLoc.delivery_fee_paise,
+    isHub: pickupLoc.is_hub,
+    distanceKm: pickupLoc.distance_km,
+    transitHours: pickupLoc.transit_hours,
+    returnIsHub: returnLoc.is_hub,
+    returnDistanceKm: returnLoc.distance_km,
+    returnTransitHours: returnLoc.transit_hours,
+    returnDeliveryFeePaise: returnLoc.delivery_fee_paise,
     fulfillment: effectiveFulfillment,
     kmPlan: input.kmPlan,
     fuelPlan: input.fuelPlan,
     policy,
     seasons,
     coupon,
-    open: location.operating_open,
-    close: location.operating_close,
+    open: pickupLoc.operating_open,
+    close: pickupLoc.operating_close,
   });
-  const { blockStart, blockEnd } = blockWindow(input.pickup, input.returnAt, location.transit_hours);
+  const { blockStart, blockEnd } = blockWindow(input.pickup, input.returnAt, pickupLoc.transit_hours, returnLoc.transit_hours);
   const available = await countFree(sql, model.slug, blockStart, blockEnd);
-  return { quote, available, model, location, policy, blockStart, blockEnd, fulfillment: effectiveFulfillment };
+  return { quote, available, model, location: pickupLoc, returnLocation: returnLoc, isOutstation, policy, blockStart, blockEnd, fulfillment: effectiveFulfillment };
 }
 
 function searchBody(value: unknown) {
@@ -295,6 +312,7 @@ function searchBody(value: unknown) {
   const seats = opt(o.seats) === "7" ? "7" : opt(o.seats) === "5" ? "5" : "";
   return {
     location: opt(o.location),
+    returnLocation: opt(o.returnLocation),
     pickup: opt(o.pickup),
     returnAt: opt(o.returnAt),
     category,
@@ -308,14 +326,17 @@ function searchBody(value: unknown) {
 }
 
 async function modelCards(sql: Sql, filter: ReturnType<typeof searchBody>, pickup: Date, ret: Date) {
-  let transitHours = 0;
-  if (filter.location) {
-    const locs = await sql<{ transit_hours: number }>`
-      select transit_hours from locations where id = ${filter.location} and active = true
+  let pickupTransit = 0;
+  let returnTransit = 0;
+  if (filter.location || filter.returnLocation) {
+    const ids = [filter.location, filter.returnLocation || filter.location].filter(Boolean);
+    const locs = await sql<{ id: string; transit_hours: number }>`
+      select id, transit_hours from locations where id = any(${ids}) and active = true
     `;
-    transitHours = locs[0]?.transit_hours ?? 0;
+    pickupTransit = locs.find((l) => l.id === filter.location)?.transit_hours ?? 0;
+    returnTransit = locs.find((l) => l.id === (filter.returnLocation || filter.location))?.transit_hours ?? pickupTransit;
   }
-  const { blockStart, blockEnd } = blockWindow(pickup, ret, transitHours);
+  const { blockStart, blockEnd } = blockWindow(pickup, ret, pickupTransit, returnTransit);
   const rows = await sql<{
     slug: string; name: string; category: string; transmission: string; fuel: string; seats: number;
     blurb: string; hero_image: string; deposit_paise: number; daily_paise: number;
@@ -333,9 +354,6 @@ async function modelCards(sql: Sql, filter: ReturnType<typeof searchBody>, picku
   `;
   const cards = [];
   for (const row of rows) {
-    const reviews = await sql<{ n: number; rating: string | null }>`
-      select count(*)::int as n, avg(rating)::text as rating from reviews where model_slug = ${row.slug}
-    `;
     cards.push({
       slug: row.slug,
       name: row.name,
@@ -351,8 +369,6 @@ async function modelCards(sql: Sql, filter: ReturnType<typeof searchBody>, picku
       includedKmPerDay: row.included_km_per_day,
       extraKmPaise: row.extra_km_paise,
       available: await countFree(sql, row.slug, blockStart, blockEnd),
-      reviewCount: num(reviews[0]?.n),
-      rating: reviews[0]?.rating ? Number(reviews[0].rating) : null,
     });
   }
   return cards;
@@ -364,6 +380,7 @@ function brandOf(policy: Policy) {
     operator: policy.operator,
     phone: policy.support_phone,
     email: policy.support_email,
+    hubAddress: policy.hub_address,
     deliveryRatePerKmPaise: policy.delivery_rate_per_km_paise,
     defaultDepositPaise: policy.default_deposit_paise,
   };
@@ -434,32 +451,38 @@ export const getCar = createServerFn({ method: "POST" })
     const hasFleetUnits = await sql<{ n: number }>`
       select count(*)::int as n from vehicles where model_slug = ${slug} and status <> 'inactive'
     `;
-    const locations = num(hasFleetUnits[0]?.n) > 0 ? await loadLocations(sql) : [];
-    const reviews = await sql<{ rating: number; body: string; created_at: unknown }>`
-      select rating, body, created_at from reviews where model_slug = ${slug} order by created_at desc limit 8
-    `;
+    const locations = num(hasFleetUnits[0]?.n) > 0 ? await loadLocations(sql) : await loadLocations(sql);
     const fallback = suggestedWindow();
     const location = data.location || locations[0]?.id || "";
+    const returnLocation = data.returnLocation || location;
     let quote: Quote | null = null;
     let available = 0;
+    let isOutstation = false;
     let quoteError: string | null = null;
     try {
       const priced = await priceFor(sql, {
         model: slug,
         location,
+        returnLocation,
         pickup: when(data.pickup || fallback.pickup, "Pickup"),
         returnAt: when(data.returnAt || fallback.returnAt, "Return"),
         kmPlan: data.kmPlan,
         fuelPlan: data.fuelPlan,
         fulfillment: data.fulfillment,
         coupon: data.coupon,
-        userId: null,
       });
       quote = priced.quote;
       available = priced.available;
+      isOutstation = priced.isOutstation;
     } catch (error) {
       quoteError = error instanceof Error ? error.message : "The fare could not be calculated.";
     }
+    const { getSmsPublicConfig } = await import("./otp.server");
+    const { getRazorpayPublicConfig } = await import("./gateway.server");
+    const [smsCfg, rzpCfg] = await Promise.all([
+      getSmsPublicConfig(sql),
+      getRazorpayPublicConfig(sql),
+    ]);
     return {
       model: {
         slug: model.slug,
@@ -484,15 +507,20 @@ export const getCar = createServerFn({ method: "POST" })
       },
       images: images.length ? images : [{ id: "hero", url: model.hero_image }],
       locations,
-      reviews: reviews.map((r) => ({ rating: r.rating, body: r.body, at: stamp(r.created_at) })),
       quote,
       available,
+      isOutstation,
       quoteError,
       policy,
+      integrations: {
+        smsOtpConfigured: smsCfg.configured,
+        razorpayConfigured: rzpCfg.configured,
+      },
       window: {
         pickup: data.pickup || fallback.pickup,
         returnAt: data.returnAt || fallback.returnAt,
         location,
+        returnLocation,
       },
     };
   });
@@ -507,19 +535,103 @@ export const getPolicies = createServerFn({ method: "GET" }).handler(async () =>
   return { policy, seasons };
 });
 
+// ---------------------------------------------------------------------------
+// Genuine SMS OTP Endpoints (no simulation)
+// ---------------------------------------------------------------------------
+
+export const sendBookingOtp = createServerFn({ method: "POST" })
+  .validator((value: unknown) => ({ phone: str(obj(value).phone, "Mobile number").slice(0, 20) }))
+  .handler(async ({ data }) => {
+    const sql = await getSql();
+    await bump(sql, `otp:${data.phone.replace(/\D/g, "").slice(-10)}`, 5);
+    const { issueSmsOtp } = await import("./otp.server");
+    return issueSmsOtp(sql, data.phone, "booking");
+  });
+
+export const verifyBookingOtp = createServerFn({ method: "POST" })
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return {
+      challengeId: str(o.challengeId, "OTP session"),
+      phone: str(o.phone, "Mobile number").slice(0, 20),
+      code: str(o.code, "OTP code").slice(0, 10),
+    };
+  })
+  .handler(async ({ data }) => {
+    const sql = await getSql();
+    await bump(sql, `otp-v:${data.phone.replace(/\D/g, "").slice(-10)}`, 10);
+    const { verifySmsOtp } = await import("./otp.server");
+    return verifySmsOtp(sql, { ...data, purpose: "booking" });
+  });
+
+export const sendLookupOtp = createServerFn({ method: "POST" })
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return {
+      bookingCode: str(o.bookingCode, "Booking ID").toUpperCase().slice(0, 24),
+      phone: str(o.phone, "Mobile number").slice(0, 20),
+    };
+  })
+  .handler(async ({ data }) => {
+    const sql = await getSql();
+    const { issueSmsOtp, normalizeIndianPhone } = await import("./otp.server");
+    const phone = normalizeIndianPhone(data.phone);
+    await bump(sql, `otp-lookup:${phone.slice(-10)}`, 5);
+    const rows = await sql<{ id: string }>`
+      select id from bookings where public_code = ${data.bookingCode} and guest_phone = ${phone}
+    `;
+    if (!rows.length) {
+      throw new Error("No booking matches that Booking ID and mobile number.");
+    }
+    return issueSmsOtp(sql, phone, "lookup");
+  });
+
+export const verifyLookupOtp = createServerFn({ method: "POST" })
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return {
+      bookingCode: str(o.bookingCode, "Booking ID").toUpperCase().slice(0, 24),
+      challengeId: str(o.challengeId, "OTP session"),
+      phone: str(o.phone, "Mobile number").slice(0, 20),
+      code: str(o.code, "OTP code").slice(0, 10),
+    };
+  })
+  .handler(async ({ data }) => {
+    const sql = await getSql();
+    const { verifySmsOtp, consumeOtpVerification, hashToken } = await import("./otp.server");
+    const verified = await verifySmsOtp(sql, {
+      challengeId: data.challengeId,
+      phone: data.phone,
+      code: data.code,
+      purpose: "lookup",
+    });
+    await consumeOtpVerification(sql, verified.verificationToken, verified.phone, "lookup");
+    const rows = await sql<{ id: string }>`
+      select id from bookings where public_code = ${data.bookingCode} and guest_phone = ${verified.phone}
+    `;
+    if (!rows[0]) throw new Error("Booking not found.");
+    const rawAccess = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
+    await sql`update bookings set access_token_hash = ${hashToken(rawAccess)} where id = ${rows[0].id}`;
+    return { id: rows[0].id, token: rawAccess };
+  });
+
+// ---------------------------------------------------------------------------
+// Booking Loading & Presentation
+// ---------------------------------------------------------------------------
+
 type BookingRow = {
   id: string;
   public_code: string;
   customer_user_id: string | null;
   guest_name: string | null;
   guest_phone: string | null;
-  customer_name: string | null;
-  customer_phone: string | null;
-  customer_email: string | null;
+  guest_email: string;
+  guest_licence: string;
   source: string;
   model_slug: string;
   vehicle_id: string | null;
   location_id: string;
+  return_location_id: string | null;
   pickup_at: unknown;
   return_at: unknown;
   block_start_at: unknown;
@@ -533,11 +645,19 @@ type BookingRow = {
   quote: unknown;
   status: string;
   expires_at: unknown;
+  phone_verified_at: unknown;
+  terms_accepted_at: unknown;
+  terms_version: string;
+  approved_by: string | null;
+  approved_at: unknown;
+  approval_note: string;
   model_name: string;
   hero_image: string;
   registration: string | null;
   location_name: string;
   city: string;
+  return_location_name: string | null;
+  return_city: string | null;
   address: string;
   lat: number;
   lng: number;
@@ -548,19 +668,25 @@ type BookingRow = {
 async function loadBooking(sql: Sql, id: string) {
   const rows = await sql<BookingRow>`
     select b.id, b.public_code, b.customer_user_id, b.guest_name, b.guest_phone,
-           p.display_name as customer_name, p.phone as customer_phone, p.email as customer_email,
-           b.source, b.model_slug, b.vehicle_id, b.location_id, b.pickup_at, b.return_at,
+           coalesce(b.guest_email, '') as guest_email,
+           coalesce(b.guest_licence, '') as guest_licence,
+           b.source, b.model_slug, b.vehicle_id, b.location_id, b.return_location_id,
+           b.pickup_at, b.return_at,
            coalesce(b.block_start_at, b.pickup_at) as block_start_at,
            coalesce(b.block_end_at, b.return_at) as block_end_at,
            b.transit_hours, b.delivery_address,
            b.km_plan, b.fuel_plan, b.fulfillment, b.coupon_code, b.quote, b.status, b.expires_at,
-           m.name as model_name, m.hero_image, v.registration, l.name as location_name,
-           l.city, l.address, l.lat, l.lng, l.is_hub, l.distance_km
+           b.phone_verified_at, b.terms_accepted_at, coalesce(b.terms_version, '') as terms_version,
+           b.approved_by, b.approved_at, coalesce(b.approval_note, '') as approval_note,
+           m.name as model_name, m.hero_image, v.registration,
+           l.name as location_name, l.city,
+           rl.name as return_location_name, rl.city as return_city,
+           l.address, l.lat, l.lng, l.is_hub, l.distance_km
     from bookings b
     join models m on m.slug = b.model_slug
     left join vehicles v on v.id = b.vehicle_id
-    left join profiles p on p.user_id = b.customer_user_id
     join locations l on l.id = b.location_id
+    left join locations rl on rl.id = coalesce(b.return_location_id, b.location_id)
     where b.id = ${id}
   `;
   const row = rows[0];
@@ -614,8 +740,8 @@ async function presentBooking(sql: Sql, row: BookingRow) {
   const documents = await sql<{ id: string; kind: string; filename: string; status: string; reviewer_note: string | null }>`
     select id, kind, filename, status, reviewer_note from documents where booking_id = ${row.id} order by created_at
   `;
-  const payments = await sql<{ id: string; amount_paise: number; kind: string; status: string; reference: string | null; gateway: string | null }>`
-    select id, amount_paise, kind, status, reference, gateway from payments where booking_id = ${row.id} order by created_at
+  const payments = await sql<{ id: string; amount_paise: number; kind: string; status: string; reference: string | null; gateway: string | null; gateway_payment_id: string | null; captured_at: unknown }>`
+    select id, amount_paise, kind, status, reference, gateway, gateway_payment_id, captured_at from payments where booking_id = ${row.id} order by created_at
   `;
   const adjustments = await sql<{ id: string; kind: string; amount_paise: number; status: string; detail: unknown }>`
     select id, kind, amount_paise, status, detail from adjustments where booking_id = ${row.id} order by created_at
@@ -633,8 +759,9 @@ async function presentBooking(sql: Sql, row: BookingRow) {
            customer_signed_by, customer_signature_data, customer_signed_at, updated_at
     from handover_sheets where booking_id = ${row.id}
   `;
-  const reviews = await sql<{ rating: number; body: string }>`select rating, body from reviews where booking_id = ${row.id}`;
   const photos = await sql<{ id: string; phase: string }>`select id, phase from inspection_photos where booking_id = ${row.id} order by created_at`;
+  const { getRazorpayPublicConfig } = await import("./gateway.server");
+  const razorpay = await getRazorpayPublicConfig(sql);
 
   const deliverySheetRow = sheets.find((s) => s.phase === "delivery");
   const returnSheetRow = sheets.find((s) => s.phase === "return");
@@ -655,8 +782,11 @@ async function presentBooking(sql: Sql, row: BookingRow) {
     registration: row.registration,
     vehicleId: row.vehicle_id,
     locationId: row.location_id,
+    returnLocationId: row.return_location_id ?? row.location_id,
     locationName: row.location_name,
     city: row.city,
+    returnLocationName: row.return_location_name ?? row.location_name,
+    returnCity: row.return_city ?? row.city,
     address: row.address,
     lat: row.lat,
     lng: row.lng,
@@ -669,26 +799,34 @@ async function presentBooking(sql: Sql, row: BookingRow) {
     blockStartAt: stamp(row.block_start_at) ?? "",
     blockEndAt: stamp(row.block_end_at) ?? "",
     expiresAt: stamp(row.expires_at),
+    phoneVerifiedAt: stamp(row.phone_verified_at),
+    termsAcceptedAt: stamp(row.terms_accepted_at),
+    termsVersion: row.terms_version,
+    approvedBy: row.approved_by,
+    approvedAt: stamp(row.approved_at),
+    approvalNote: row.approval_note,
     kmPlan: row.km_plan,
     fuelPlan: row.fuel_plan,
     fulfillment: row.fulfillment,
     coupon: row.coupon_code,
     quote: json<Quote>(row.quote),
     policy,
-    guestName: row.guest_name,
-    guestPhone: row.guest_phone,
-    customerName: row.guest_name || row.customer_name || "Driver",
-    customerPhone: row.guest_phone || row.customer_phone || "",
-    customerEmail: row.customer_email || "",
-    customerUserId: row.customer_user_id,
+    customerName: row.guest_name || "Customer",
+    customerPhone: row.guest_phone || "",
+    customerEmail: row.guest_email || "",
+    customerLicence: row.guest_licence || "",
     totalPaidPaise,
     refundTotalPaise,
     balanceDuePaise,
+    razorpayConfigured: razorpay.configured,
     deliverySheet: deliverySheetRow ? toSheet(deliverySheetRow) : null,
     returnSheet: returnSheetRow ? toSheet(returnSheetRow) : null,
     events: events.map((e) => ({ from: e.from_status, to: e.to_status, note: e.note, at: stamp(e.created_at) })),
     documents,
-    payments,
+    payments: payments.map((p) => ({
+      ...p,
+      captured_at: stamp(p.captured_at),
+    })),
     adjustments: adjustments.map((a) => ({ id: a.id, kind: a.kind, amount_paise: a.amount_paise, status: a.status, detail: detailOf(a.detail) })),
     refunds,
     trip: trips[0]
@@ -702,19 +840,20 @@ async function presentBooking(sql: Sql, row: BookingRow) {
           returnNote: trips[0].return_note,
         }
       : null,
-    review: reviews[0] ?? null,
     photos,
   };
 }
 
 async function reserve(sql: Sql, input: {
   actor: string;
-  userId: string | null;
   guestName: string;
   guestPhone: string;
+  guestEmail: string;
+  guestLicence: string;
   source: "web" | "telephone" | "offline";
   model: string;
   location: string;
+  returnLocation?: string;
   pickup: Date;
   returnAt: Date;
   kmPlan: "fixed" | "unlimited";
@@ -724,34 +863,54 @@ async function reserve(sql: Sql, input: {
   coupon: string;
   idempotencyKey: string;
   confirmedReference: string;
+  phoneVerifiedAt?: string;
+  termsAcceptedAt?: string;
+  termsVersion?: string;
+  accessTokenHash?: string;
 }) {
-  const priced = await priceFor(sql, { ...input, userId: input.userId });
+  const priced = await priceFor(sql, { ...input, returnLocation: input.returnLocation });
   if (priced.available < 1) throw new Error("No car of that model is free for that trip and road-time window.");
-  const address = priced.location.is_hub
-    ? input.deliveryAddress || "48 DB Road, RS Puram, Coimbatore"
-    : input.deliveryAddress;
-  if (!priced.location.is_hub && address.trim().length < 5) {
-    throw new Error(`Enter the delivery address in ${priced.location.city}.`);
+  const address = priced.isOutstation
+    ? input.deliveryAddress
+    : input.deliveryAddress || priced.policy.hub_address;
+  if (priced.isOutstation && address.trim().length < 5) {
+    throw new Error(`Enter the delivery address in ${priced.location.city || priced.returnLocation.city}.`);
   }
-  const status = input.confirmedReference ? "confirmed" : "reserved";
-  const expires = status === "reserved"
-    ? new Date(Date.now() + priced.policy.reservation_hold_minutes * 60_000).toISOString()
-    : "";
+
+  let status: "confirmed" | "awaiting_approval" | "payment_due";
+  let expires = "";
+  let eventNote = "";
+  if (input.confirmedReference) {
+    status = "confirmed";
+    eventNote = "Booked at the desk and marked paid.";
+  } else if (priced.isOutstation) {
+    status = "awaiting_approval";
+    expires = new Date(Date.now() + priced.policy.payment_hold_hours * 3_600_000).toISOString();
+    eventNote = "Outstation delivery requested. Waiting for desk approval of transportation charges and lead time before payment.";
+  } else {
+    status = "payment_due";
+    expires = new Date(Date.now() + priced.policy.reservation_hold_minutes * 60_000).toISOString();
+    eventNote = "Booking held. Ready for online payment.";
+  }
+
   const payload = {
     id: crypto.randomUUID(),
     public_code: publicCode(),
     idempotency_key: input.idempotencyKey,
-    customer_user_id: input.userId ?? "",
+    customer_user_id: "",
     guest_name: input.guestName,
     guest_phone: input.guestPhone,
+    guest_email: input.guestEmail,
+    guest_licence: input.guestLicence,
     source: input.source,
     model_slug: input.model,
     location_id: input.location,
+    return_location_id: priced.returnLocation.id,
     pickup_at: input.pickup.toISOString(),
     return_at: input.returnAt.toISOString(),
     block_start_at: priced.blockStart.toISOString(),
     block_end_at: priced.blockEnd.toISOString(),
-    transit_hours: priced.location.transit_hours,
+    transit_hours: Math.max(priced.location.transit_hours, priced.returnLocation.transit_hours),
     delivery_address: address.trim().slice(0, 240),
     km_plan: input.kmPlan,
     fuel_plan: input.fuelPlan,
@@ -762,103 +921,80 @@ async function reserve(sql: Sql, input: {
     expires_at: expires,
     event_id: crypto.randomUUID(),
     actor_id: input.actor,
-    event_note: status === "confirmed" ? "Booked at the desk and marked paid." : "Reserved. One physical car is held (including transit road time).",
+    event_note: eventNote,
     payment_id: crypto.randomUUID(),
     payment_amount: priced.quote.payableNowPaise,
     payment_reference: input.confirmedReference,
+    access_token_hash: input.accessTokenHash ?? "",
+    phone_verified_at: input.phoneVerifiedAt ?? "",
+    terms_accepted_at: input.termsAcceptedAt ?? "",
+    terms_version: input.termsVersion ?? "",
   };
   try {
     const rows = await sql<{ result: unknown }>`select jpr_create_booking(${JSON.stringify(payload)}::jsonb) as result`;
     const result = json<{ id: string; public_code: string; replay: boolean }>(rows[0]?.result);
-    if (!result.replay && input.userId) {
-      await notify(sql, input.userId, "Reservation held", `${result.public_code} is held. Upload your licence and identity next.`, `/bookings/${result.id}`);
+    await audit(sql, input.actor, "booking.create", "booking", result.id, { status, code: result.public_code, isOutstation: priced.isOutstation });
+    if (!result.replay && status === "awaiting_approval") {
+      try {
+        const { sendOutstationRequestedNotification } = await import("./notifications.server");
+        await sendOutstationRequestedNotification(sql, result.id);
+      } catch {
+        // Non-fatal
+      }
     }
-    await audit(sql, input.actor, "booking.create", "booking", result.id, { status, code: result.public_code });
-    return result;
+    return { ...result, status };
   } catch (error) {
     mapDb(error);
   }
 }
 
-export const getAccount = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }) => {
-    const sql = await getSql();
-    await sweep(sql);
-    const profile = await ensureProfile(sql, context.userId);
-    const bookings = await sql<{ id: string; public_code: string; status: string; pickup_at: unknown; model_name: string }>`
-      select b.id, b.public_code, b.status, b.pickup_at, m.name as model_name
-      from bookings b join models m on m.slug = b.model_slug
-      where b.customer_user_id = ${context.userId}
-      order by b.created_at desc
-    `;
-    const notes = await sql<{ id: string; title: string; body: string; href: string; read_at: unknown; created_at: unknown }>`
-      select id, title, body, href, read_at, created_at from notifications
-      where user_id = ${context.userId} order by created_at desc limit 30
-    `;
-    return {
-      profile: {
-        name: profile.display_name,
-        email: profile.email,
-        phone: profile.phone,
-        licence: profile.licence_number,
-        role: profile.role,
-      },
-      bookings: bookings.map((b) => ({
-        id: b.id, code: b.public_code, status: b.status, model: b.model_name, pickupAt: stamp(b.pickup_at),
-      })),
-      notifications: notes.map((n) => ({
-        id: n.id, title: n.title, body: n.body, href: n.href, read: Boolean(n.read_at), at: stamp(n.created_at),
-      })),
-    };
-  });
+// ---------------------------------------------------------------------------
+// Guest Booking Flow (No customer accounts required)
+// ---------------------------------------------------------------------------
 
-export const saveProfile = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((value: unknown) => {
-    const o = obj(value);
-    return {
-      name: str(o.name, "Name").slice(0, 80),
-      phone: opt(o.phone).slice(0, 20),
-      licence: opt(o.licence).slice(0, 32),
-    };
-  })
-  .handler(async ({ context, data }) => {
-    const sql = await getSql();
-    await ensureProfile(sql, context.userId);
-    await sql`update profiles set display_name = ${data.name}, phone = ${data.phone}, licence_number = ${data.licence}
-      where user_id = ${context.userId}`;
-    return { ok: true as const };
-  });
-
-export const createReservation = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+export const createGuestReservation = createServerFn({ method: "POST" })
   .validator((value: unknown) => {
     const data = searchBody(value);
     const o = obj(value);
+    if (o.acceptedTerms !== true) {
+      throw new Error("You must accept the JPR Cars rental terms and conditions to proceed.");
+    }
+    const guestEmail = opt(o.guestEmail).toLowerCase().slice(0, 120);
+    if (!guestEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)) {
+      throw new Error("Enter a valid email address for your booking confirmation and receipt.");
+    }
     return {
       ...data,
+      guestName: str(o.guestName, "Full name").slice(0, 80),
+      guestPhone: str(o.guestPhone, "Mobile number").slice(0, 20),
+      guestEmail,
+      guestLicence: opt(o.guestLicence).toUpperCase().slice(0, 32),
+      otpVerificationToken: str(o.otpVerificationToken, "SMS OTP verification"),
       deliveryAddress: opt(o.deliveryAddress).slice(0, 240),
-      contactPhone: opt(o.contactPhone).slice(0, 20),
       idempotencyKey: opt(o.idempotencyKey).slice(0, 80),
     };
   })
-  .handler(async ({ context, data }) => {
+  .handler(async ({ data }) => {
     const sql = await getSql();
-    await bump(sql, `book:${context.userId}`, 8);
     await sweep(sql);
-    const profile = await ensureProfile(sql, context.userId);
-    if (data.contactPhone && !profile.phone) {
-      await sql`update profiles set phone = ${data.contactPhone} where user_id = ${context.userId}`;
-    }
-    return reserve(sql, {
-      actor: context.userId,
-      userId: context.userId,
-      guestName: "",
-      guestPhone: data.contactPhone,
+    const { consumeOtpVerification, hashToken } = await import("./otp.server");
+    const verifiedPhone = await consumeOtpVerification(sql, data.otpVerificationToken, data.guestPhone, "booking");
+    await bump(sql, `guest-book:${verifiedPhone.slice(-10)}`, 6);
+    const policy = await loadPolicy(sql);
+    const rawAccess = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
+    const accessTokenHash = hashToken(rawAccess);
+    const nowIso = new Date().toISOString();
+
+    const created = await reserve(sql, {
+      actor: `guest:${verifiedPhone}`,
+      guestName: data.guestName,
+      guestPhone: verifiedPhone,
+      guestEmail: data.guestEmail,
+      guestLicence: data.guestLicence,
       source: "web",
       model: str(data.slug, "Car"),
-      location: str(data.location, "Desk"),
+      location: str(data.location, "Pickup location"),
+      returnLocation: data.returnLocation || data.location,
       pickup: when(data.pickup, "Pickup"),
       returnAt: when(data.returnAt, "Return"),
       kmPlan: data.kmPlan,
@@ -868,22 +1004,105 @@ export const createReservation = createServerFn({ method: "POST" })
       coupon: data.coupon,
       idempotencyKey: data.idempotencyKey,
       confirmedReference: "",
+      phoneVerifiedAt: nowIso,
+      termsAcceptedAt: nowIso,
+      termsVersion: policy.terms_version,
+      accessTokenHash,
+    });
+
+    return { ...created, token: rawAccess };
+  });
+
+export const getGuestBooking = createServerFn({ method: "POST" })
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return { id: str(o.id, "Booking"), token: str(o.token, "Booking access token") };
+  })
+  .handler(async ({ data }) => {
+    const sql = await getSql();
+    await sweep(sql);
+    const ok = await verifyBookingToken(sql, data.id, data.token);
+    if (!ok) throw new Error("Booking access link is invalid or expired. Verify your mobile number using Booking Lookup.");
+    return presentBooking(sql, await loadBooking(sql, data.id));
+  });
+
+export const createPaymentOrder = createServerFn({ method: "POST" })
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return { id: str(o.id, "Booking"), token: str(o.token, "Booking access token") };
+  })
+  .handler(async ({ data }) => {
+    const sql = await getSql();
+    await sweep(sql);
+    const ok = await verifyBookingToken(sql, data.id, data.token);
+    if (!ok) throw new Error("Booking access token is invalid.");
+    const row = await loadBooking(sql, data.id);
+    if (row.status !== "payment_due") {
+      throw new Error(
+        row.status === "awaiting_approval"
+          ? "Outstation delivery charges and lead time must be approved before payment."
+          : "This booking is not open for payment.",
+      );
+    }
+    const quote = json<Quote>(row.quote);
+    let payRows = await sql<{ id: string; amount_paise: number }>`
+      select id, amount_paise from payments
+       where booking_id = ${row.id} and kind = 'rent' and status in ('initiated', 'reference_submitted')
+    `;
+    if (!payRows.length) {
+      const pid = crypto.randomUUID();
+      await sql`insert into payments (id, booking_id, amount_paise, kind, status)
+        values (${pid}, ${row.id}, ${quote.payableNowPaise}, 'rent', 'initiated')`;
+      payRows = [{ id: pid, amount_paise: quote.payableNowPaise }];
+    }
+    const { createRazorpayOrder } = await import("./gateway.server");
+    return createRazorpayOrder(sql, {
+      bookingId: row.id,
+      publicCode: row.public_code,
+      amountPaise: payRows[0].amount_paise,
+      paymentRowId: payRows[0].id,
     });
   });
 
-export const getMyBooking = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((value: unknown) => str(obj(value).id, "Booking"))
-  .handler(async ({ context, data: id }) => {
+export const verifyRazorpayPayment = createServerFn({ method: "POST" })
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return {
+      id: str(o.id, "Booking"),
+      token: str(o.token, "Booking access token"),
+      razorpayOrderId: str(o.razorpayOrderId, "Order ID"),
+      razorpayPaymentId: str(o.razorpayPaymentId, "Payment ID"),
+      razorpaySignature: str(o.razorpaySignature, "Signature"),
+      bookingUrl: opt(o.bookingUrl).slice(0, 300),
+    };
+  })
+  .handler(async ({ data }) => {
     const sql = await getSql();
-    await sweep(sql);
-    const row = await loadBooking(sql, id);
-    if (row.customer_user_id !== context.userId) throw new Error("That booking is not yours.");
-    return presentBooking(sql, row);
+    const ok = await verifyBookingToken(sql, data.id, data.token);
+    if (!ok) throw new Error("Booking access token is invalid.");
+    const { verifyRazorpaySignatureAndCapture } = await import("./gateway.server");
+    const result = await verifyRazorpaySignatureAndCapture(sql, {
+      bookingId: data.id,
+      razorpayOrderId: data.razorpayOrderId,
+      razorpayPaymentId: data.razorpayPaymentId,
+      razorpaySignature: data.razorpaySignature,
+    });
+    if (!result.duplicate) {
+      try {
+        const { sendBookingConfirmedNotifications } = await import("./notifications.server");
+        await sendBookingConfirmedNotifications(sql, {
+          bookingId: data.id,
+          paymentReference: data.razorpayPaymentId,
+          bookingUrl: data.bookingUrl || undefined,
+        });
+      } catch {
+        // Non-fatal
+      }
+    }
+    return result;
   });
 
 export const uploadDocument = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
   .validator((value: unknown) => {
     const o = obj(value);
     const kind = o.kind === "identity" ? "identity" : o.kind === "licence" ? "licence" : "";
@@ -894,63 +1113,68 @@ export const uploadDocument = createServerFn({ method: "POST" })
     }
     const base64 = str(o.base64, "File").replace(/^data:[^;]+;base64,/, "");
     if (base64.length > 1_800_000) throw new Error("Keep the file under 1.2 MB.");
-    return { bookingId: str(o.bookingId, "Booking"), kind, mime, filename: str(o.filename, "Filename").slice(0, 120), base64 };
+    return {
+      bookingId: str(o.bookingId, "Booking"),
+      token: str(o.token, "Booking access token"),
+      kind,
+      mime,
+      filename: str(o.filename, "Filename").slice(0, 120),
+      base64,
+    };
   })
-  .handler(async ({ context, data }) => {
+  .handler(async ({ data }) => {
     const sql = await getSql();
-    await bump(sql, `doc:${context.userId}`, 10);
+    const ok = await verifyBookingToken(sql, data.bookingId, data.token);
+    if (!ok) throw new Error("Booking access token is invalid.");
+    await bump(sql, `doc:${data.bookingId}`, 10);
     const row = await loadBooking(sql, data.bookingId);
-    if (row.customer_user_id !== context.userId) throw new Error("That booking is not yours.");
-    if (!["reserved", "verification", "verification_rejected"].includes(row.status)) {
+    if (!["awaiting_approval", "payment_due", "confirmed", "preparing", "verification", "verification_rejected", "reserved"].includes(row.status)) {
       throw new Error("Documents are closed for this booking.");
     }
     const probe = Buffer.from(data.base64, "base64");
     if (probe.length < 32 || probe.length > 1_200_000) throw new Error("Keep the file under 1.2 MB.");
+    const ownerTag = `guest:${row.id}`;
     await sql`insert into documents (id, user_id, booking_id, kind, filename, mime, bytes)
-      values (${crypto.randomUUID()}, ${context.userId}, ${row.id}, ${data.kind}, ${data.filename}, ${data.mime}, decode(${data.base64}, 'base64'))`;
-    const docs = await sql<{ kind: string; status: string }>`select kind, status from documents where booking_id = ${row.id}`;
-    const has = (kind: string) => docs.some((d) => d.kind === kind && d.status !== "rejected");
-    if (has("licence") && has("identity") && (row.status === "reserved" || row.status === "verification_rejected")) {
-      await sql`update bookings set status = 'verification', updated_at = now() where id = ${row.id}`;
-      await event(sql, row.id, context.userId, row.status, "verification", "Licence and identity uploaded.");
-      await notify(sql, context.userId, "Documents received", `${row.public_code} is waiting for a desk review.`, `/bookings/${row.id}`);
-    }
+      values (${crypto.randomUUID()}, ${ownerTag}, ${row.id}, ${data.kind}, ${data.filename}, ${data.mime}, decode(${data.base64}, 'base64'))`;
+    await event(sql, row.id, ownerTag, row.status, row.status, `${data.kind} document uploaded.`);
     return { ok: true as const };
   });
 
 export const submitPaymentReference = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
   .validator((value: unknown) => {
     const o = obj(value);
     const reference = str(o.reference, "Payment reference");
     if (reference.length < 4) throw new Error("Enter the reference from your transfer.");
-    return { bookingId: str(o.bookingId, "Booking"), reference: reference.slice(0, 80) };
+    return { bookingId: str(o.bookingId, "Booking"), token: str(o.token, "Booking access token"), reference: reference.slice(0, 80) };
   })
-  .handler(async ({ context, data }) => {
+  .handler(async ({ data }) => {
     const sql = await getSql();
+    const ok = await verifyBookingToken(sql, data.bookingId, data.token);
+    if (!ok) throw new Error("Booking access token is invalid.");
     const row = await loadBooking(sql, data.bookingId);
-    if (row.customer_user_id !== context.userId) throw new Error("That booking is not yours.");
     if (row.status !== "payment_due") throw new Error("This booking is not waiting for a payment reference.");
     const updated = await sql`update payments set status = 'reference_submitted', reference = ${data.reference}, gateway = 'manual'
       where booking_id = ${row.id} and kind = 'rent' and status in ('initiated', 'reference_submitted') returning id`;
     if (!updated.length) throw new Error("There is no open payment on this booking.");
-    await event(sql, row.id, context.userId, row.status, row.status, `Payment reference submitted: ${data.reference}`);
-    await notify(sql, context.userId, "Reference received", `${row.public_code} stays unconfirmed until the desk matches the amount.`, `/bookings/${row.id}`);
+    await event(sql, row.id, `guest:${row.id}`, row.status, row.status, `Payment reference submitted: ${data.reference}`);
     return { ok: true as const };
   });
 
-export const cancelMyBooking = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((value: unknown) => str(obj(value).id, "Booking"))
-  .handler(async ({ context, data: id }) => {
+export const cancelGuestBooking = createServerFn({ method: "POST" })
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return { id: str(o.id, "Booking"), token: str(o.token, "Booking access token") };
+  })
+  .handler(async ({ data }) => {
     const sql = await getSql();
-    const row = await loadBooking(sql, id);
-    if (row.customer_user_id !== context.userId) throw new Error("That booking is not yours.");
-    return cancelBooking(sql, row, context.userId);
+    const ok = await verifyBookingToken(sql, data.id, data.token);
+    if (!ok) throw new Error("Booking access token is invalid.");
+    const row = await loadBooking(sql, data.id);
+    return cancelBooking(sql, row, `guest:${row.id}`);
   });
 
 async function cancelBooking(sql: Sql, row: BookingRow, actor: string) {
-  const allowed = ["reserved", "verification", "verification_rejected", "payment_due", "payment_failed", "confirmed", "preparing", "handover"];
+  const allowed = ["reserved", "awaiting_approval", "verification", "verification_rejected", "payment_due", "payment_failed", "confirmed", "preparing", "handover"];
   if (!allowed.includes(row.status)) throw new Error("This rental has started. Request a return instead.");
   const policy = await loadPolicy(sql);
   const quote = json<Quote>(row.quote);
@@ -974,18 +1198,20 @@ async function cancelBooking(sql: Sql, row: BookingRow, actor: string) {
       values (${crypto.randomUUID()}, ${row.id}, 'cancellation_fee', ${amounts.feePaise}, ${JSON.stringify({ feePaise: amounts.feePaise })}::jsonb, 'approved')`;
   }
   await event(sql, row.id, actor, row.status, "cancelled", `Cancellation fee ${amounts.feePaise} paise. Refund queued ${amounts.refundPaise} paise.`);
-  await notify(sql, row.customer_user_id, "Booking cancelled", `${row.public_code} is cancelled.`, `/bookings/${row.id}`);
   await audit(sql, actor, "booking.cancel", "booking", row.id, amounts);
   return amounts;
 }
 
 export const requestExtension = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((value: unknown) => ({ id: str(obj(value).id, "Booking"), returnAt: str(obj(value).returnAt, "Return") }))
-  .handler(async ({ context, data }) => {
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return { id: str(o.id, "Booking"), token: str(o.token, "Booking access token"), returnAt: str(o.returnAt, "Return") };
+  })
+  .handler(async ({ data }) => {
     const sql = await getSql();
+    const ok = await verifyBookingToken(sql, data.id, data.token);
+    if (!ok) throw new Error("Booking access token is invalid.");
     const row = await loadBooking(sql, data.id);
-    if (row.customer_user_id !== context.userId) throw new Error("That booking is not yours.");
     if (row.status !== "active") throw new Error("Extensions are requested once the rental is on the road.");
     const next = when(data.returnAt, "Return");
     if (next.getTime() <= new Date(stamp(row.return_at) ?? "").getTime()) {
@@ -995,13 +1221,11 @@ export const requestExtension = createServerFn({ method: "POST" })
     if (open.length) throw new Error("An extension is already waiting for the desk.");
     await sql`insert into adjustments (id, booking_id, kind, amount_paise, detail, status)
       values (${crypto.randomUUID()}, ${row.id}, 'extension', 0, ${JSON.stringify({ returnAt: next.toISOString() })}::jsonb, 'proposed')`;
-    await event(sql, row.id, context.userId, row.status, row.status, "Extension requested.");
-    await notify(sql, context.userId, "Extension requested", `${row.public_code} is waiting for the desk to price the extra time.`, `/bookings/${row.id}`);
+    await event(sql, row.id, `guest:${row.id}`, row.status, row.status, "Extension requested.");
     return { ok: true as const };
   });
 
 export const confirmHandover = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
   .validator((value: unknown) => {
     const o = obj(value);
     const sig = opt(o.signatureData);
@@ -1011,17 +1235,18 @@ export const confirmHandover = createServerFn({ method: "POST" })
     if (sig.length > 350_000) throw new Error("Signature image is too large.");
     return {
       id: str(o.id, "Booking"),
+      token: str(o.token, "Booking access token"),
       signerName: opt(o.signerName).slice(0, 80),
       signatureData: sig,
     };
   })
-  .handler(async ({ context, data }) => {
+  .handler(async ({ data }) => {
     const sql = await getSql();
+    const ok = await verifyBookingToken(sql, data.id, data.token);
+    if (!ok) throw new Error("Booking access token is invalid.");
     const row = await loadBooking(sql, data.id);
-    if (row.customer_user_id !== context.userId) throw new Error("That booking is not yours.");
     if (row.status !== "handover") throw new Error("The car is not at handover.");
-    const profile = await ensureProfile(sql, context.userId);
-    const signer = data.signerName || profile.display_name || "Customer";
+    const signer = data.signerName || row.guest_name || "Customer";
     if (!data.signatureData && !signer) throw new Error("Sign to confirm handover.");
     await sql`
       insert into handover_sheets (booking_id, phase, customer_signed_by, customer_signature_data, customer_signed_at, updated_at)
@@ -1034,12 +1259,11 @@ export const confirmHandover = createServerFn({ method: "POST" })
     `;
     await sql`update bookings set status = 'active', updated_at = now() where id = ${row.id} and status = 'handover'`;
     await sql`update trips set customer_confirmed_at = now() where booking_id = ${row.id}`;
-    await event(sql, row.id, context.userId, "handover", "active", `Customer (${signer}) signed handover sheet and took the car.`);
+    await event(sql, row.id, `guest:${row.id}`, "handover", "active", `Customer (${signer}) signed handover sheet and took the car.`);
     return { ok: true as const };
   });
 
 export const uploadAccidentPhoto = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
   .validator((value: unknown) => {
     const o = obj(value);
     const mime = str(o.mime, "File type");
@@ -1048,16 +1272,19 @@ export const uploadAccidentPhoto = createServerFn({ method: "POST" })
     }
     const base64 = str(o.base64, "Photo").replace(/^data:[^;]+;base64,/, "");
     if (base64.length > 1_800_000) throw new Error("Keep each photo under 1.2 MB.");
-    return { bookingId: str(o.bookingId, "Booking"), mime, base64 };
+    return {
+      bookingId: str(o.bookingId, "Booking"),
+      token: str(o.token, "Booking access token"),
+      mime,
+      base64,
+    };
   })
-  .handler(async ({ context, data }) => {
+  .handler(async ({ data }) => {
     const sql = await getSql();
-    await bump(sql, `accident:${context.userId}`, 12);
+    const ok = await verifyBookingToken(sql, data.bookingId, data.token);
+    if (!ok) throw new Error("Booking access token is invalid.");
+    await bump(sql, `accident:${data.bookingId}`, 12);
     const row = await loadBooking(sql, data.bookingId);
-    const profile = await ensureProfile(sql, context.userId);
-    if (row.customer_user_id !== context.userId && profile.role !== "admin") {
-      throw new Error("That booking is not yours.");
-    }
     if (!["active", "returned", "inspection"].includes(row.status)) {
       throw new Error("Accident-scene photos can only be attached while the trip is active or under inspection.");
     }
@@ -1065,8 +1292,27 @@ export const uploadAccidentPhoto = createServerFn({ method: "POST" })
     if (probe.length < 32 || probe.length > 1_200_000) throw new Error("Keep each photo under 1.2 MB.");
     await sql`insert into inspection_photos (id, booking_id, phase, mime, bytes)
       values (${crypto.randomUUID()}, ${row.id}, 'accident', ${data.mime}, decode(${data.base64}, 'base64'))`;
-    await event(sql, row.id, context.userId, row.status, row.status, "Accident-scene photograph attached.");
+    await event(sql, row.id, `guest:${row.id}`, row.status, row.status, "Accident-scene photograph attached.");
     return { ok: true as const };
+  });
+
+export const readInspectionPhotoGuest = createServerFn({ method: "POST" })
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return { id: str(o.id, "Photo"), bookingId: str(o.bookingId, "Booking"), token: str(o.token, "Booking access token") };
+  })
+  .handler(async ({ data }) => {
+    const sql = await getSql();
+    const ok = await verifyBookingToken(sql, data.bookingId, data.token);
+    if (!ok) throw new Error("Booking access token is invalid.");
+    const rows = await sql<{ mime: string; base64: string }>`
+      select mime, encode(bytes, 'base64') as base64
+      from inspection_photos
+      where id = ${data.id} and booking_id = ${data.bookingId}
+    `;
+    const photo = rows[0];
+    if (!photo) throw new Error("Photo not found.");
+    return { mime: photo.mime, base64: photo.base64 };
   });
 
 export const readInspectionPhoto = createServerFn({ method: "POST" })
@@ -1074,83 +1320,115 @@ export const readInspectionPhoto = createServerFn({ method: "POST" })
   .validator((value: unknown) => str(obj(value).id, "Photo"))
   .handler(async ({ context, data: id }) => {
     const sql = await getSql();
-    const profile = await ensureProfile(sql, context.userId);
-    const rows = await sql<{ customer_user_id: string | null; mime: string; base64: string }>`
-      select b.customer_user_id, p.mime, encode(p.bytes, 'base64') as base64
-      from inspection_photos p join bookings b on b.id = p.booking_id
-      where p.id = ${id}
+    await owned(sql, context.userId);
+    const rows = await sql<{ mime: string; base64: string }>`
+      select mime, encode(bytes, 'base64') as base64 from inspection_photos where id = ${id}
     `;
     const photo = rows[0];
     if (!photo) throw new Error("Photo not found.");
-    if (photo.customer_user_id !== context.userId && profile.role !== "admin") {
-      throw new Error("You cannot view this photo.");
-    }
     return { mime: photo.mime, base64: photo.base64 };
   });
 
 export const requestReturn = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((value: unknown) => str(obj(value).id, "Booking"))
-  .handler(async ({ context, data: id }) => {
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return { id: str(o.id, "Booking"), token: str(o.token, "Booking access token") };
+  })
+  .handler(async ({ data }) => {
     const sql = await getSql();
-    const row = await loadBooking(sql, id);
-    if (row.customer_user_id !== context.userId) throw new Error("That booking is not yours.");
+    const ok = await verifyBookingToken(sql, data.id, data.token);
+    if (!ok) throw new Error("Booking access token is invalid.");
+    const row = await loadBooking(sql, data.id);
     if (row.status !== "active") throw new Error("The rental is not on the road.");
     await sql`update bookings set status = 'returned', updated_at = now() where id = ${row.id} and status = 'active'`;
     await sql`update trips set returned_at = now() where booking_id = ${row.id}`;
-    await event(sql, row.id, context.userId, "active", "returned", "Driver requested the return.");
-    await notify(sql, context.userId, "Return requested", `${row.public_code} is waiting for inspection.`, `/bookings/${row.id}`);
-    return { ok: true as const };
-  });
-
-export const addReview = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((value: unknown) => {
-    const o = obj(value);
-    const rating = Number(o.rating);
-    if (![1, 2, 3, 4, 5].includes(rating)) throw new Error("Choose a rating from 1 to 5.");
-    const body = str(o.body, "Review").slice(0, 600);
-    return { id: str(o.id, "Booking"), rating, body };
-  })
-  .handler(async ({ context, data }) => {
-    const sql = await getSql();
-    const row = await loadBooking(sql, data.id);
-    if (row.customer_user_id !== context.userId) throw new Error("That booking is not yours.");
-    if (row.status !== "completed") throw new Error("Reviews open after the rental is completed.");
-    await sql`insert into reviews (id, booking_id, user_id, model_slug, rating, body)
-      values (${crypto.randomUUID()}, ${row.id}, ${context.userId}, ${row.model_slug}, ${data.rating}, ${data.body})`;
+    await event(sql, row.id, `guest:${row.id}`, "active", "returned", "Customer requested vehicle return.");
     return { ok: true as const };
   });
 
 export const createSupport = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
   .validator((value: unknown) => {
     const o = obj(value);
     const category = o.category === "roadside" ? "roadside" : "support";
-    return { category, message: str(o.message, "Message").slice(0, 1000), bookingId: opt(o.bookingId) };
+    return {
+      category,
+      contactName: str(o.contactName, "Name").slice(0, 80),
+      contactPhone: str(o.contactPhone, "Mobile number").slice(0, 20),
+      contactEmail: opt(o.contactEmail).slice(0, 120),
+      bookingCode: opt(o.bookingCode).toUpperCase().slice(0, 24),
+      message: str(o.message, "Message").slice(0, 1000),
+    };
   })
-  .handler(async ({ context, data }) => {
+  .handler(async ({ data }) => {
     const sql = await getSql();
-    await bump(sql, `support:${context.userId}`, 6);
-    await ensureProfile(sql, context.userId);
+    await bump(sql, `support:${data.contactPhone.replace(/\D/g, "").slice(-10)}`, 6);
     let bookingId: string | null = null;
-    if (data.bookingId) {
-      const row = await loadBooking(sql, data.bookingId);
-      if (row.customer_user_id !== context.userId) throw new Error("That booking is not yours.");
-      bookingId = row.id;
+    if (data.bookingCode) {
+      const found = await sql<{ id: string }>`select id from bookings where public_code = ${data.bookingCode}`;
+      bookingId = found[0]?.id ?? null;
     }
     const id = crypto.randomUUID();
-    await sql`insert into support_requests (id, user_id, booking_id, category, message)
-      values (${id}, ${context.userId}, ${bookingId}, ${data.category}, ${data.message})`;
-    await notify(sql, context.userId, data.category === "roadside" ? "Roadside request received" : "Desk request received", "The operations desk has the message.", "/support");
+    await sql`
+      insert into support_requests (id, user_id, booking_id, category, message, contact_name, contact_phone, contact_email, booking_code)
+      values (${id}, ${`guest:${data.contactPhone}`}, ${bookingId}, ${data.category}, ${data.message}, ${data.contactName}, ${data.contactPhone}, ${data.contactEmail}, ${data.bookingCode})
+    `;
     return { id };
   });
 
-export const markNotificationsRead = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }) => {
+// ---------------------------------------------------------------------------
+// Admin Authentication & Setup (separate at /admin)
+// ---------------------------------------------------------------------------
+
+export const getAdminAuthStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const sql = await getSql();
+  const { getAdminEnv } = await import("./admin-onboarding.server");
+  const admins = await sql<{ n: number }>`select count(*)::int as n from profiles where role = 'admin'`;
+  const { email, setupCode } = getAdminEnv();
+  return {
+    hasAdmin: num(admins[0]?.n) > 0,
+    envEmailConfigured: Boolean(email),
+    setupCodeConfigured: Boolean(setupCode),
+  };
+});
+
+export const bootstrapAdmin = createServerFn({ method: "POST" })
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return {
+      name: str(o.name, "Name").slice(0, 80),
+      email: str(o.email, "Email").toLowerCase().slice(0, 120),
+      password: str(o.password, "Password"),
+      setupCode: opt(o.setupCode),
+    };
+  })
+  .handler(async ({ data }) => {
+    if (data.password.length < 8) throw new Error("Password must be at least 8 characters.");
     const sql = await getSql();
-    await sql`update notifications set read_at = now() where user_id = ${context.userId} and read_at is null`;
+    await bump(sql, "admin-bootstrap", 6);
+    const admins = await sql<{ n: number }>`select count(*)::int as n from profiles where role = 'admin'`;
+    if (num(admins[0]?.n) > 0) {
+      throw new Error("An administrator account already exists. Sign in with your admin email and password.");
+    }
+    const { getAdminEnv, safeEqualSecret } = await import("./admin-onboarding.server");
+    const env = getAdminEnv();
+    if (env.email && data.email !== env.email) {
+      throw new Error("This email is not authorized as the initial administrator.");
+    }
+    if (env.setupCode && !safeEqualSecret(data.setupCode, env.setupCode)) {
+      throw new Error("Invalid administrator setup code.");
+    }
+    const { auth } = await import("@/lib/auth/server");
+    const result = await auth.api.signUpEmail({
+      body: { name: data.name, email: data.email, password: data.password },
+    });
+    const userId = result?.user?.id;
+    if (!userId) throw new Error("Could not create administrator account.");
+    await sql`
+      insert into profiles (user_id, email, display_name, role)
+      values (${userId}, ${data.email}, ${data.name}, 'admin')
+      on conflict (user_id) do update set role = 'admin', email = excluded.email, display_name = excluded.display_name
+    `;
+    await audit(sql, userId, "admin.bootstrap", "profile", userId, {});
     return { ok: true as const };
   });
 
@@ -1183,9 +1461,7 @@ export const claimDesk = createServerFn({ method: "POST" })
     await bump(sql, `ops-claim:${context.userId}`, 10);
     const { getAdminEnv, safeEqualSecret, verifyInviteCode } = await import("./admin-onboarding.server");
     const profile = await ensureProfile(sql, context.userId);
-    if (profile.role === "admin") {
-      return { ok: true as const };
-    }
+    if (profile.role === "admin") return { ok: true as const };
     const { email: adminEmail, setupCode } = getAdminEnv();
     if (adminEmail && profile.email.trim().toLowerCase() === adminEmail) {
       await sql`update profiles set role = 'admin' where user_id = ${context.userId}`;
@@ -1195,11 +1471,9 @@ export const claimDesk = createServerFn({ method: "POST" })
     const inviteRow = await sql<{ value: unknown }>`select value from business_config where key = 'ops_invite_hash'`;
     const storedHash = typeof inviteRow[0]?.value === "string" ? inviteRow[0].value : "";
     if (!setupCode && !storedHash) {
-      throw new Error("Administrator onboarding is restricted. Configure ADMIN_EMAIL or ADMIN_SETUP_CODE on the server, or ask an existing administrator to grant access.");
+      throw new Error("Administrator access is restricted.");
     }
-    if (!data.code) {
-      throw new Error("Enter a valid administrator setup or invite code.");
-    }
+    if (!data.code) throw new Error("Enter a valid administrator setup or invite code.");
     if (setupCode && safeEqualSecret(data.code, setupCode)) {
       await sql`update profiles set role = 'admin' where user_id = ${context.userId}`;
       await audit(sql, context.userId, "ops.claim_setup_code", "profile", context.userId, {});
@@ -1213,9 +1487,9 @@ export const claimDesk = createServerFn({ method: "POST" })
     throw new Error("Invalid administrator setup or invite code.");
   });
 
-async function owned(sql: Sql, userId: string) {
-  return requireAdmin(sql, userId);
-}
+// ---------------------------------------------------------------------------
+// Admin Overview & Fleet Management
+// ---------------------------------------------------------------------------
 
 export const opsOverview = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -1225,11 +1499,12 @@ export const opsOverview = createServerFn({ method: "GET" })
     await sweep(sql);
     const captured = await sql<{ n: number }>`select coalesce(sum(amount_paise),0)::int as n from payments where status = 'captured'`;
     const active = await sql<{ n: number }>`select count(*)::int as n from bookings where status = 'active'`;
-    const upcoming = await sql<{ n: number }>`select count(*)::int as n from bookings where status in ('reserved','verification','payment_due','confirmed','preparing','handover')`;
+    const awaitingApproval = await sql<{ n: number }>`select count(*)::int as n from bookings where status = 'awaiting_approval'`;
+    const upcoming = await sql<{ n: number }>`select count(*)::int as n from bookings where status in ('reserved','awaiting_approval','verification','payment_due','confirmed','preparing','handover')`;
     const fleet = await sql<{ n: number }>`select count(*)::int as n from vehicles where status = 'active'`;
     const onRent = await sql<{ n: number }>`
       select count(distinct vehicle_id)::int as n from bookings
-      where status in ('reserved','verification','payment_due','confirmed','preparing','handover','active','returned','inspection')
+      where status in ('reserved','awaiting_approval','verification','payment_due','confirmed','preparing','handover','active','returned','inspection')
         and pickup_at <= now() and return_at > now()
     `;
     const outstanding = await sql<{ n: number }>`select coalesce(sum(amount_paise),0)::int as n from payments where status in ('initiated','reference_submitted')`;
@@ -1255,6 +1530,7 @@ export const opsOverview = createServerFn({ method: "GET" })
       capturedPaise: num(captured[0]?.n),
       depositsHeldPaise: num(deposits[0]?.n),
       active: num(active[0]?.n),
+      awaitingApproval: num(awaitingApproval[0]?.n),
       upcoming: num(upcoming[0]?.n),
       fleet: num(fleet[0]?.n),
       onRent: num(onRent[0]?.n),
@@ -1410,10 +1686,7 @@ export const uploadModelImage = createServerFn({ method: "POST" })
     const exists = await sql<{ slug: string; hero_image: string }>`select slug, hero_image from models where slug = ${data.modelSlug}`;
     if (!exists[0]) throw new Error("Model not found.");
     const { validateVehicleImageUpload } = await import("./storage.server");
-    const validated = validateVehicleImageUpload({
-      mime: data.mime,
-      base64: data.base64,
-    });
+    const validated = validateVehicleImageUpload({ mime: data.mime, base64: data.base64 });
     const id = crypto.randomUUID();
     const url = `/api/images/${id}`;
     const maxRows = await sql<{ n: number }>`select coalesce(max(sort), 0)::int as n from model_images where model_slug = ${data.modelSlug}`;
@@ -1425,11 +1698,7 @@ export const uploadModelImage = createServerFn({ method: "POST" })
     if (data.makeHero || !exists[0].hero_image) {
       await sql`update models set hero_image = ${url} where slug = ${data.modelSlug}`;
     }
-    await audit(sql, context.userId, "model.image_upload", "model", data.modelSlug, {
-      id,
-      mime: validated.mime,
-      sizeBytes: validated.sizeBytes,
-    });
+    await audit(sql, context.userId, "model.image_upload", "model", data.modelSlug, { id, mime: validated.mime, sizeBytes: validated.sizeBytes });
     return { id, url };
   });
 
@@ -1437,19 +1706,13 @@ export const addModelImageUrl = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((value: unknown) => {
     const o = obj(value);
-    return {
-      modelSlug: str(o.modelSlug, "Model"),
-      url: str(o.url, "Image URL").slice(0, 500),
-      makeHero: Boolean(o.makeHero),
-    };
+    return { modelSlug: str(o.modelSlug, "Model"), url: str(o.url, "Image URL").slice(0, 500), makeHero: Boolean(o.makeHero) };
   })
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     await owned(sql, context.userId);
     const { isSafeImageUrl } = await import("./storage.server");
-    if (!isSafeImageUrl(data.url)) {
-      throw new Error("Enter a valid https://, http://, or local / image URL.");
-    }
+    if (!isSafeImageUrl(data.url)) throw new Error("Enter a valid https://, http://, or local / image URL.");
     const exists = await sql<{ slug: string; hero_image: string }>`select slug, hero_image from models where slug = ${data.modelSlug}`;
     if (!exists[0]) throw new Error("Model not found.");
     const id = crypto.randomUUID();
@@ -1459,7 +1722,6 @@ export const addModelImageUrl = createServerFn({ method: "POST" })
     if (data.makeHero || !exists[0].hero_image) {
       await sql`update models set hero_image = ${data.url} where slug = ${data.modelSlug}`;
     }
-    await audit(sql, context.userId, "model.image_url", "model", data.modelSlug, { id });
     return { id, url: data.url };
   });
 
@@ -1601,21 +1863,9 @@ export const finishMaintenance = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
-export const addModelImage = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((value: unknown) => {
-    const url = str(obj(value).url, "Image");
-    if (url.startsWith("data:") && url.length > 900_000) throw new Error("Image is too large.");
-    if (!url.startsWith("data:image/") && !url.startsWith("/")) throw new Error("Use an uploaded image.");
-    return { slug: str(obj(value).slug, "Model"), url };
-  })
-  .handler(async ({ context, data }) => {
-    const sql = await getSql();
-    await owned(sql, context.userId);
-    const id = crypto.randomUUID();
-    await sql`insert into model_images (id, model_slug, url, sort) values (${id}, ${data.slug}, ${data.url}, 10)`;
-    return { id };
-  });
+// ---------------------------------------------------------------------------
+// Admin Bookings Operations
+// ---------------------------------------------------------------------------
 
 export const opsBookings = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -1626,20 +1876,32 @@ export const opsBookings = createServerFn({ method: "POST" })
     await sweep(sql);
     const rows = await sql<{
       id: string; public_code: string; status: string; pickup_at: unknown; return_at: unknown;
-      model_name: string; registration: string | null; guest_name: string | null; source: string; location_name: string;
+      model_name: string; registration: string | null; guest_name: string | null; guest_phone: string | null;
+      source: string; location_name: string; city: string;
     }>`
       select b.id, b.public_code, b.status, b.pickup_at, b.return_at, m.name as model_name, v.registration,
-             b.guest_name, b.source, l.name as location_name
+             b.guest_name, b.guest_phone, b.source, l.name as location_name, l.city
       from bookings b
       join models m on m.slug = b.model_slug
       left join vehicles v on v.id = b.vehicle_id
       join locations l on l.id = b.location_id
       where (${status} = '' or b.status = ${status})
-      order by b.pickup_at desc limit 80
+      order by case when b.status = 'awaiting_approval' then 0 else 1 end, b.pickup_at desc
+      limit 100
     `;
     return rows.map((r) => ({
-      id: r.id, code: r.public_code, status: r.status, model: r.model_name, registration: r.registration,
-      guest: r.guest_name, source: r.source, desk: r.location_name, pickupAt: stamp(r.pickup_at), returnAt: stamp(r.return_at),
+      id: r.id,
+      code: r.public_code,
+      status: r.status,
+      model: r.model_name,
+      registration: r.registration,
+      guest: r.guest_name,
+      phone: r.guest_phone,
+      source: r.source,
+      desk: r.location_name,
+      city: r.city,
+      pickupAt: stamp(r.pickup_at),
+      returnAt: stamp(r.return_at),
     }));
   });
 
@@ -1654,7 +1916,119 @@ export const opsBooking = createServerFn({ method: "POST" })
     const units = await sql<{ id: string; registration: string; location_id: string; status: string }>`
       select id, registration, location_id, status from vehicles where model_slug = ${view.modelSlug} and status <> 'inactive' order by registration
     `;
-    return { ...view, units };
+    const notificationLog = await sql<{
+      id: string; channel: string; recipient: string; event_type: string; status: string; error: string; created_at: unknown;
+    }>`
+      select id, channel, recipient, event_type, status, error, created_at
+        from notification_log where booking_id = ${id} order by created_at desc limit 20
+    `;
+    return {
+      ...view,
+      units,
+      notificationLog: notificationLog.map((n) => ({
+        id: n.id,
+        channel: n.channel,
+        recipient: n.recipient,
+        event_type: n.event_type,
+        status: n.status,
+        error: n.error,
+        at: stamp(n.created_at),
+      })),
+    };
+  });
+
+export const approveOutstationBooking = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((value: unknown) => {
+    const o = obj(value);
+    const deliveryPaise = Math.max(0, Math.round(Number(o.deliveryPaise ?? 0)));
+    const collectionPaise = Math.max(0, Math.round(Number(o.collectionPaise ?? 0)));
+    const transitHours = Math.max(0, Math.round(Number(o.transitHours ?? 0)));
+    return {
+      id: str(o.id, "Booking"),
+      deliveryPaise,
+      collectionPaise,
+      transitHours,
+      note: opt(o.note).slice(0, 300),
+    };
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    await owned(sql, context.userId);
+    const row = await loadBooking(sql, data.id);
+    if (row.status !== "awaiting_approval") {
+      throw new Error("Only bookings awaiting delivery approval can be approved here.");
+    }
+    const old = json<Quote>(row.quote);
+    const baseLines = old.lines.filter((l) => l.code !== "delivery" && l.code !== "collection");
+    const nextLines = [...baseLines];
+    if (data.deliveryPaise > 0) nextLines.push({ code: "delivery", paise: data.deliveryPaise });
+    if (data.collectionPaise > 0) nextLines.push({ code: "collection", paise: data.collectionPaise });
+    const rentalNet = baseLines.reduce((s, l) => s + l.paise, 0) - old.discountPaise;
+    const taxablePaise = Math.max(0, rentalNet) + data.deliveryPaise + data.collectionPaise;
+    const gstPaise = Math.round(taxablePaise * (old.gstPct / 100));
+    const rentTotalPaise = taxablePaise + gstPaise;
+    const nextQuote: Quote = {
+      ...old,
+      lines: nextLines,
+      taxablePaise,
+      gstPaise,
+      rentTotalPaise,
+      payableNowPaise: rentTotalPaise + old.depositPaise,
+      transitHours: data.transitHours,
+    };
+    const { blockStart, blockEnd } = blockWindow(
+      new Date(stamp(row.pickup_at) ?? ""),
+      new Date(stamp(row.return_at) ?? ""),
+      data.transitHours,
+      data.transitHours,
+    );
+    const policy = await loadPolicy(sql);
+    const expires = new Date(Date.now() + policy.payment_hold_hours * 3_600_000).toISOString();
+
+    try {
+      await sql`
+        update bookings
+           set status = 'payment_due',
+               quote = ${JSON.stringify(nextQuote)}::jsonb,
+               block_start_at = ${blockStart.toISOString()}::timestamptz,
+               block_end_at = ${blockEnd.toISOString()}::timestamptz,
+               transit_hours = ${data.transitHours},
+               approved_by = ${context.userId},
+               approved_at = now(),
+               approval_note = ${data.note},
+               expires_at = ${expires}::timestamptz,
+               updated_at = now()
+         where id = ${row.id} and status = 'awaiting_approval'
+      `;
+    } catch (error) {
+      mapDb(error);
+    }
+
+    const openPay = await sql<{ id: string }>`
+      select id from payments where booking_id = ${row.id} and kind = 'rent' and status in ('initiated', 'reference_submitted')
+    `;
+    if (openPay.length) {
+      await sql`update payments set amount_paise = ${nextQuote.payableNowPaise} where id = ${openPay[0].id}`;
+    } else {
+      await sql`insert into payments (id, booking_id, amount_paise, kind, status)
+        values (${crypto.randomUUID()}, ${row.id}, ${nextQuote.payableNowPaise}, 'rent', 'initiated')`;
+    }
+
+    await event(sql, row.id, context.userId, "awaiting_approval", "payment_due", data.note || "Outstation delivery charges and lead time approved. Ready for online payment.");
+    await audit(sql, context.userId, "booking.approve_outstation", "booking", row.id, {
+      deliveryPaise: data.deliveryPaise,
+      collectionPaise: data.collectionPaise,
+      transitHours: data.transitHours,
+      payableNowPaise: nextQuote.payableNowPaise,
+    });
+    try {
+      const { sendOutstationApprovedNotification } = await import("./notifications.server");
+      await sendOutstationApprovedNotification(sql, { bookingId: row.id, note: data.note });
+    } catch {
+      // Non-fatal
+    }
+    return { ok: true as const };
   });
 
 export const reviewDocument = createServerFn({ method: "POST" })
@@ -1672,22 +2046,7 @@ export const reviewDocument = createServerFn({ method: "POST" })
     const doc = docs[0];
     if (!doc?.booking_id) throw new Error("Document not found.");
     await sql`update documents set status = ${data.decision}, reviewer_note = ${data.note} where id = ${doc.id}`;
-    const row = await loadBooking(sql, doc.booking_id);
-    const all = await sql<{ kind: string; status: string }>`select kind, status from documents where booking_id = ${row.id}`;
-    const approved = (kind: string) => all.some((d) => d.kind === kind && d.status === "approved");
-    if (data.decision === "rejected" && row.status === "verification") {
-      await sql`update bookings set status = 'verification_rejected', updated_at = now() where id = ${row.id}`;
-      await event(sql, row.id, context.userId, "verification", "verification_rejected", data.note || "A document was rejected.");
-      await notify(sql, row.customer_user_id, "Document needs a new copy", row.public_code, `/bookings/${row.id}`);
-    }
-    if (approved("licence") && approved("identity") && row.status === "verification") {
-      const quote = json<Quote>(row.quote);
-      const expires = new Date(Date.now() + (await loadPolicy(sql)).payment_hold_hours * 3_600_000).toISOString();
-      await sql`update bookings set status = 'payment_due', expires_at = ${expires}::timestamptz, updated_at = now() where id = ${row.id}`;
-      await sql`insert into payments (id, booking_id, amount_paise, kind, status) values (${crypto.randomUUID()}, ${row.id}, ${quote.payableNowPaise}, 'rent', 'initiated')`;
-      await event(sql, row.id, context.userId, "verification", "payment_due", "Documents approved. Payment is due.");
-      await notify(sql, row.customer_user_id, "Documents approved", `Pay ${row.public_code} and send the reference. The desk confirms the amount.`, `/bookings/${row.id}`);
-    }
+    await event(sql, doc.booking_id, context.userId, null, data.decision, `${doc.kind} document ${data.decision}. ${data.note}`.trim());
     await audit(sql, context.userId, "document.review", "document", doc.id, data);
     return { ok: true as const };
   });
@@ -1710,9 +2069,14 @@ export const capturePayment = createServerFn({ method: "POST" })
       if (!already.length) throw new Error("No matching payment amount is waiting.");
     }
     await sql`update bookings set status = 'confirmed', expires_at = null, updated_at = now() where id = ${row.id} and status = 'payment_due'`;
-    await event(sql, row.id, context.userId, "payment_due", "confirmed", "Desk confirmed the payment.");
-    await notify(sql, row.customer_user_id, "Booking confirmed", row.public_code, `/bookings/${row.id}`);
+    await event(sql, row.id, context.userId, "payment_due", "confirmed", "Admin confirmed the payment.");
     await audit(sql, context.userId, "payment.capture", "booking", row.id, { reference: data.reference });
+    try {
+      const { sendBookingConfirmedNotifications } = await import("./notifications.server");
+      await sendBookingConfirmedNotifications(sql, { bookingId: row.id, paymentReference: data.reference || "DESK-MANUAL" });
+    } catch {
+      // Non-fatal
+    }
     return { ok: true as const };
   });
 
@@ -1727,7 +2091,6 @@ export const failPayment = createServerFn({ method: "POST" })
     await sql`update payments set status = 'failed' where booking_id = ${row.id} and kind = 'rent' and status in ('initiated','reference_submitted')`;
     await sql`update bookings set status = 'payment_failed', updated_at = now() where id = ${row.id}`;
     await event(sql, row.id, context.userId, "payment_due", "payment_failed", "Desk could not match the payment.");
-    await notify(sql, row.customer_user_id, "Payment not matched", row.public_code, `/bookings/${row.id}`);
     return { ok: true as const };
   });
 
@@ -1744,7 +2107,6 @@ export const reopenPayment = createServerFn({ method: "POST" })
     await sql`update bookings set status = 'payment_due', expires_at = ${expires}::timestamptz, updated_at = now() where id = ${row.id} and status = 'payment_failed'`;
     await sql`insert into payments (id, booking_id, amount_paise, kind, status) values (${crypto.randomUUID()}, ${row.id}, ${quote.payableNowPaise}, 'rent', 'initiated')`;
     await event(sql, row.id, context.userId, "payment_failed", "payment_due", "Payment reopened.");
-    await notify(sql, row.customer_user_id, "Payment reopened", row.public_code, `/bookings/${row.id}`);
     return { ok: true as const };
   });
 
@@ -1758,7 +2120,6 @@ export const markPreparing = createServerFn({ method: "POST" })
     if (row.status !== "confirmed") throw new Error("Confirm payment before preparation.");
     await sql`update bookings set status = 'preparing', updated_at = now() where id = ${row.id} and status = 'confirmed'`;
     await event(sql, row.id, context.userId, "confirmed", "preparing", "Car pulled for preparation.");
-    await notify(sql, row.customer_user_id, "Car being prepared", row.public_code, `/bookings/${row.id}`);
     return { ok: true as const };
   });
 
@@ -1775,7 +2136,6 @@ export const recordHandover = createServerFn({ method: "POST" })
       throw new Error("Hub odometer must be a whole number not exceeding the customer handover odometer.");
     }
     if (!Number.isInteger(fuel) || fuel < 0 || fuel > 100) throw new Error("Fuel is a percentage from 0 to 100.");
-    const remarks = opt(o.remarks || o.note).slice(0, 500);
     return {
       id: str(o.id, "Booking"),
       hubOdometer,
@@ -1785,7 +2145,7 @@ export const recordHandover = createServerFn({ method: "POST" })
       deliveryAddress: opt(o.deliveryAddress).slice(0, 240),
       checklist: o.checklist ? normalizeChecklist(o.checklist) : defaultChecklist(true),
       carMarks: o.carMarks ? normalizeCarMarks(o.carMarks) : [],
-      remarks,
+      remarks: opt(o.remarks || o.note).slice(0, 500),
       officeSignedBy: opt(o.officeSignedBy).slice(0, 80),
       photo: opt(o.photo),
     };
@@ -1833,16 +2193,12 @@ export const recordHandover = createServerFn({ method: "POST" })
     if (row.vehicle_id) await sql`update vehicles set odometer_km = ${data.customerOdometer} where id = ${row.vehicle_id}`;
     await sql`update bookings set status = 'handover', updated_at = now() where id = ${row.id} and status = 'preparing'`;
     await event(sql, row.id, context.userId, row.status, "handover", `Delivery sheet saved (hub ${data.hubOdometer} km, customer ${data.customerOdometer} km, fuel ${data.fuel}%).`);
-    await notify(sql, row.customer_user_id, "Car ready", `Review the handover sheet and sign to take ${row.public_code}.`, `/bookings/${row.id}`);
     return { ok: true as const };
   });
 
 export const deskHandover = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((value: unknown) => {
-    const o = obj(value);
-    return { id: str(o.id, "Booking"), signerName: opt(o.signerName).slice(0, 80) };
-  })
+  .validator((value: unknown) => ({ id: str(obj(value).id, "Booking"), signerName: opt(obj(value).signerName).slice(0, 80) }))
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     await owned(sql, context.userId);
@@ -1875,7 +2231,6 @@ export const recordReturn = createServerFn({ method: "POST" })
       throw new Error("Hub return odometer must be a whole number at or above the customer return odometer.");
     }
     if (!Number.isInteger(fuel) || fuel < 0 || fuel > 100) throw new Error("Fuel is a percentage from 0 to 100.");
-    const remarks = opt(o.remarks || o.note).slice(0, 500);
     return {
       id: str(o.id, "Booking"),
       customerOdometer,
@@ -1884,7 +2239,7 @@ export const recordReturn = createServerFn({ method: "POST" })
       fastagBalancePaise,
       checklist: o.checklist ? normalizeChecklist(o.checklist) : defaultChecklist(true),
       carMarks: o.carMarks ? normalizeCarMarks(o.carMarks) : [],
-      remarks,
+      remarks: opt(o.remarks || o.note).slice(0, 500),
       officeSignedBy: opt(o.officeSignedBy).slice(0, 80),
       photo: opt(o.photo),
     };
@@ -1975,9 +2330,7 @@ export const settleBooking = createServerFn({ method: "POST" })
     if (t?.start_odometer == null || t.end_odometer == null || t.start_fuel == null || t.end_fuel == null) {
       throw new Error("Handover and return readings are required.");
     }
-    const priceRows = await sql<{ daily_paise: number }>`
-      select daily_paise from model_prices where model_slug = ${row.model_slug}
-    `;
+    const priceRows = await sql<{ daily_paise: number }>`select daily_paise from model_prices where model_slug = ${row.model_slug}`;
     const dailyPaise = priceRows[0]?.daily_paise ?? 0;
     const policy = await loadPolicy(sql);
     const quote = json<Quote>(row.quote);
@@ -2059,7 +2412,6 @@ export const settleBooking = createServerFn({ method: "POST" })
     const finalOdo = returnSheets[0]?.hub_odometer ?? t.end_odometer;
     if (row.vehicle_id) await sql`update vehicles set odometer_km = ${finalOdo} where id = ${row.vehicle_id}`;
     await event(sql, row.id, context.userId, "inspection", next, data.remarks || `Settlement finalised (${amounts.charges} paise).`);
-    await notify(sql, row.customer_user_id, "Settlement ready", row.public_code, `/bookings/${row.id}`);
     await audit(sql, context.userId, "booking.settle", "booking", row.id, amounts);
     return amounts;
   });
@@ -2089,7 +2441,6 @@ export const recordChallan = createServerFn({ method: "POST" })
     await sql`insert into payments (id, booking_id, amount_paise, kind, status, reference)
       values (${crypto.randomUUID()}, ${row.id}, ${data.amountPaise}, 'challan', 'initiated', ${data.reference || null})`;
     await event(sql, row.id, context.userId, row.status, row.status, `Traffic challan recorded: ${data.note}`);
-    await notify(sql, row.customer_user_id, "Traffic challan notice", `${row.public_code}: ${data.note}`, `/bookings/${row.id}`);
     await audit(sql, context.userId, "booking.challan", "booking", row.id, data);
     return { ok: true as const };
   });
@@ -2167,13 +2518,13 @@ export const decideExtension = createServerFn({ method: "POST" })
     const priced = await priceFor(sql, {
       model: row.model_slug,
       location: row.location_id,
+      returnLocation: row.return_location_id ?? row.location_id,
       pickup: new Date(stamp(row.pickup_at) ?? ""),
       returnAt: nextReturn,
       kmPlan: row.km_plan === "unlimited" ? "unlimited" : "fixed",
       fuelPlan: row.fuel_plan === "inclusive" ? "inclusive" : "exclusive",
       fulfillment: row.fulfillment === "doorstep" ? "doorstep" : "self",
       coupon: "",
-      userId: row.customer_user_id,
     });
     const old = json<Quote>(row.quote);
     const delta = Math.max(0, priced.quote.rentTotalPaise - old.rentTotalPaise);
@@ -2198,7 +2549,6 @@ export const decideExtension = createServerFn({ method: "POST" })
         values (${crypto.randomUUID()}, ${row.id}, ${delta}, 'adjustment', 'initiated')`;
     }
     await event(sql, row.id, context.userId, "active", "active", `Return moved. Extra rent ${delta} paise.`);
-    await notify(sql, row.customer_user_id, "Extension updated", row.public_code, `/bookings/${row.id}`);
     return { deltaPaise: delta };
   });
 
@@ -2209,7 +2559,7 @@ export const reassignVehicle = createServerFn({ method: "POST" })
     const sql = await getSql();
     await owned(sql, context.userId);
     const row = await loadBooking(sql, data.id);
-    const units = await sql<{ id: string; model_slug: string; location_id: string }>`select id, model_slug, location_id from vehicles where id = ${data.vehicleId} and status = 'active'`;
+    const units = await sql<{ id: string; model_slug: string }>`select id, model_slug from vehicles where id = ${data.vehicleId} and status = 'active'`;
     const unit = units[0];
     if (!unit || unit.model_slug !== row.model_slug) throw new Error("Choose an active car of the same model.");
     try {
@@ -2231,6 +2581,7 @@ export const createDeskBooking = createServerFn({ method: "POST" })
       ...data,
       guestName: str(o.guestName, "Guest name").slice(0, 80),
       guestPhone: str(o.guestPhone, "Phone").slice(0, 20),
+      guestEmail: opt(o.guestEmail).toLowerCase().slice(0, 120),
       deliveryAddress: opt(o.deliveryAddress).slice(0, 240),
       reference: opt(o.reference).slice(0, 80),
       source: o.source === "offline" ? "offline" as const : "telephone" as const,
@@ -2243,12 +2594,14 @@ export const createDeskBooking = createServerFn({ method: "POST" })
     if (data.reference && data.reference.length < 4) throw new Error("A paid desk booking needs a reference of at least 4 characters.");
     return reserve(sql, {
       actor: context.userId,
-      userId: null,
       guestName: data.guestName,
       guestPhone: data.guestPhone,
+      guestEmail: data.guestEmail,
+      guestLicence: "",
       source: data.source,
       model: str(data.slug, "Car"),
       location: str(data.location, "Desk"),
+      returnLocation: data.returnLocation || data.location,
       pickup: when(data.pickup, "Pickup"),
       returnAt: when(data.returnAt, "Return"),
       kmPlan: data.kmPlan,
@@ -2269,6 +2622,10 @@ export const opsCancel = createServerFn({ method: "POST" })
     await owned(sql, context.userId);
     return cancelBooking(sql, await loadBooking(sql, id), context.userId);
   });
+
+// ---------------------------------------------------------------------------
+// Admin Policies, Catalog, Integrations & Settings
+// ---------------------------------------------------------------------------
 
 export const savePolicies = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -2359,11 +2716,7 @@ export const saveLocation = createServerFn({ method: "POST" })
     const sql = await getSql();
     await owned(sql, context.userId);
     const policy = await loadPolicy(sql);
-    const computedFee = data.isHub
-      ? 0
-      : data.distanceKm > 0
-        ? data.distanceKm * policy.delivery_rate_per_km_paise
-        : data.deliveryFeePaise;
+    const computedFee = data.isHub ? 0 : data.distanceKm > 0 ? data.distanceKm * policy.delivery_rate_per_km_paise : data.deliveryFeePaise;
     await sql`insert into locations (id, city, name, address, lat, lng, delivery_fee_paise, operating_open, operating_close, active, is_hub, distance_km, transit_hours)
       values (${data.id}, ${data.city}, ${data.name}, ${data.address}, ${data.lat}, ${data.lng}, ${computedFee}, ${data.open}, ${data.close}, ${data.active}, ${data.isHub}, ${data.distanceKm}, ${data.transitHours})
       on conflict (id) do update set city=excluded.city, name=excluded.name, address=excluded.address, lat=excluded.lat, lng=excluded.lng,
@@ -2389,8 +2742,14 @@ export const opsCatalog = createServerFn({ method: "GET" })
     const models = await sql<{ slug: string; name: string }>`select slug, name from models where active = true order by name`;
     const inviteConfigured = typeof invite[0]?.value === "string" && invite[0].value.length > 0;
     const { getRazorpayPublicConfig } = await import("./gateway.server");
-    const razorpay = await getRazorpayPublicConfig(sql);
-    return { policy, seasons, coupons, locations, models, inviteConfigured, razorpay };
+    const { getSmsPublicConfig } = await import("./otp.server");
+    const { getNotificationPublicConfig } = await import("./notifications.server");
+    const [razorpay, sms, notifications] = await Promise.all([
+      getRazorpayPublicConfig(sql),
+      getSmsPublicConfig(sql),
+      getNotificationPublicConfig(sql),
+    ]);
+    return { policy, seasons, coupons, locations, models, inviteConfigured, razorpay, sms, notifications };
   });
 
 export const saveRazorpayConfig = createServerFn({ method: "POST" })
@@ -2400,8 +2759,8 @@ export const saveRazorpayConfig = createServerFn({ method: "POST" })
     return {
       enabled: Boolean(o.enabled),
       keyId: opt(o.keyId).slice(0, 100),
+      keySecret: opt(o.keySecret).slice(0, 160),
       webhookSecret: opt(o.webhookSecret).slice(0, 160),
-      clearSecret: Boolean(o.clearSecret),
     };
   })
   .handler(async ({ context, data }) => {
@@ -2409,19 +2768,17 @@ export const saveRazorpayConfig = createServerFn({ method: "POST" })
     await owned(sql, context.userId);
     const { loadRazorpayConfig, getRazorpayPublicConfig } = await import("./gateway.server");
     const current = await loadRazorpayConfig(sql);
-    const nextSecret = data.clearSecret
-      ? ""
-      : data.webhookSecret
-        ? data.webhookSecret
-        : current.webhookSecret;
-    const nextKeyId = data.keyId || (data.enabled ? current.keyId : "");
-    if (data.enabled && (!nextKeyId || !nextSecret)) {
-      throw new Error("Enter both a Razorpay Key ID and Webhook Secret to enable online payments.");
+    const nextKeyId = data.keyId || current.keyId;
+    const nextKeySecret = data.keySecret || current.keySecret;
+    const nextWebhookSecret = data.webhookSecret || current.webhookSecret;
+    if (data.enabled && (!nextKeyId || !nextKeySecret)) {
+      throw new Error("Enter both Razorpay Key ID and Key Secret to enable live online payments.");
     }
     const payload = {
       enabled: data.enabled,
       keyId: data.enabled ? nextKeyId : data.keyId,
-      webhookSecret: nextSecret,
+      keySecret: nextKeySecret,
+      webhookSecret: nextWebhookSecret,
     };
     await sql`
       insert into business_config (key, value)
@@ -2431,9 +2788,88 @@ export const saveRazorpayConfig = createServerFn({ method: "POST" })
     await audit(sql, context.userId, "payments.razorpay_config", "config", "razorpay_settings", {
       enabled: payload.enabled,
       hasKeyId: Boolean(payload.keyId),
+      hasKeySecret: Boolean(payload.keySecret),
       hasWebhookSecret: Boolean(payload.webhookSecret),
     });
     return getRazorpayPublicConfig(sql);
+  });
+
+export const saveSmsConfig = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((value: unknown) => {
+    const o = obj(value);
+    const provider = o.provider === "msg91" || o.provider === "twilio" ? o.provider : "disabled";
+    return {
+      provider,
+      msg91AuthKey: opt(o.msg91AuthKey).slice(0, 160),
+      msg91TemplateId: opt(o.msg91TemplateId).slice(0, 120),
+      twilioAccountSid: opt(o.twilioAccountSid).slice(0, 120),
+      twilioAuthToken: opt(o.twilioAuthToken).slice(0, 160),
+      twilioFromNumber: opt(o.twilioFromNumber).slice(0, 30),
+    };
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    await owned(sql, context.userId);
+    const { loadSmsConfig, getSmsPublicConfig } = await import("./otp.server");
+    const current = await loadSmsConfig(sql);
+    const payload = {
+      provider: data.provider,
+      msg91AuthKey: data.msg91AuthKey || current.msg91AuthKey,
+      msg91TemplateId: data.msg91TemplateId || current.msg91TemplateId,
+      twilioAccountSid: data.twilioAccountSid || current.twilioAccountSid,
+      twilioAuthToken: data.twilioAuthToken || current.twilioAuthToken,
+      twilioFromNumber: data.twilioFromNumber || current.twilioFromNumber,
+    };
+    if (payload.provider === "msg91" && (!payload.msg91AuthKey || !payload.msg91TemplateId)) {
+      throw new Error("Enter both MSG91 Auth Key and DLT Template ID.");
+    }
+    if (payload.provider === "twilio" && (!payload.twilioAccountSid || !payload.twilioAuthToken || !payload.twilioFromNumber)) {
+      throw new Error("Enter Twilio Account SID, Auth Token, and From Number.");
+    }
+    await sql`
+      insert into business_config (key, value)
+      values ('sms_settings', ${JSON.stringify(payload)}::jsonb)
+      on conflict (key) do update set value = excluded.value, updated_at = now()
+    `;
+    await audit(sql, context.userId, "sms.config", "config", "sms_settings", { provider: payload.provider });
+    return getSmsPublicConfig(sql);
+  });
+
+export const saveNotificationConfig = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((value: unknown) => {
+    const o = obj(value);
+    return {
+      provider: o.provider === "resend" ? "resend" as const : "disabled" as const,
+      resendApiKey: opt(o.resendApiKey).slice(0, 200),
+      fromEmail: opt(o.fromEmail).slice(0, 120),
+      adminEmail: opt(o.adminEmail).toLowerCase().slice(0, 120),
+      adminPhone: opt(o.adminPhone).slice(0, 24),
+    };
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    await owned(sql, context.userId);
+    const { loadNotificationConfig, getNotificationPublicConfig } = await import("./notifications.server");
+    const current = await loadNotificationConfig(sql);
+    const payload = {
+      provider: data.provider,
+      resendApiKey: data.resendApiKey || current.resendApiKey,
+      fromEmail: data.fromEmail || current.fromEmail,
+      adminEmail: data.adminEmail,
+      adminPhone: data.adminPhone,
+    };
+    if (payload.provider === "resend" && (!payload.resendApiKey || !payload.fromEmail)) {
+      throw new Error("Enter both Resend API Key and verified From Email address.");
+    }
+    await sql`
+      insert into business_config (key, value)
+      values ('notification_settings', ${JSON.stringify(payload)}::jsonb)
+      on conflict (key) do update set value = excluded.value, updated_at = now()
+    `;
+    await audit(sql, context.userId, "notifications.config", "config", "notification_settings", { provider: payload.provider });
+    return getNotificationPublicConfig(sql);
   });
 
 export const setInvite = createServerFn({ method: "POST" })
@@ -2466,15 +2902,11 @@ export const setUserRole = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     await owned(sql, context.userId);
-    const target = await sql<{ user_id: string; role: string }>`
-      select user_id, role from profiles where user_id = ${data.userId}
-    `;
+    const target = await sql<{ user_id: string; role: string }>`select user_id, role from profiles where user_id = ${data.userId}`;
     if (!target[0]) throw new Error("User not found.");
     if (target[0].role === "admin" && data.role === "customer") {
       const admins = await sql<{ n: number }>`select count(*)::int as n from profiles where role = 'admin'`;
-      if (num(admins[0]?.n) <= 1) {
-        throw new Error("Cannot remove the last administrator.");
-      }
+      if (num(admins[0]?.n) <= 1) throw new Error("Cannot remove the last administrator.");
     }
     await sql`update profiles set role = ${data.role} where user_id = ${data.userId}`;
     await audit(sql, context.userId, "ops.role_change", "profile", data.userId, { role: data.role });
@@ -2486,17 +2918,37 @@ export const opsCustomers = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const sql = await getSql();
     await owned(sql, context.userId);
-    const people = await sql<{ user_id: string; display_name: string; email: string; phone: string; role: string; trips: number }>`
-      select p.user_id, p.display_name, p.email, p.phone, p.role,
-             (select count(*)::int from bookings b where b.customer_user_id = p.user_id) as trips
-      from profiles p order by p.created_at desc limit 80
+    const customers = await sql<{ guest_phone: string; guest_name: string; guest_email: string; trips: number; last_pickup: unknown }>`
+      select coalesce(guest_phone, '') as guest_phone,
+             max(coalesce(guest_name, 'Customer')) as guest_name,
+             max(coalesce(guest_email, '')) as guest_email,
+             count(*)::int as trips,
+             max(pickup_at) as last_pickup
+        from bookings
+       where coalesce(guest_phone, '') <> ''
+       group by guest_phone
+       order by max(pickup_at) desc
+       limit 100
+    `;
+    const admins = await sql<{ user_id: string; display_name: string; email: string; role: string }>`
+      select user_id, display_name, email, role from profiles order by created_at desc limit 50
     `;
     const queue = await sql<{ id: string; booking_id: string; kind: string; filename: string; status: string; public_code: string }>`
       select d.id, d.booking_id, d.kind, d.filename, d.status, b.public_code
       from documents d join bookings b on b.id = d.booking_id
       where d.status = 'pending' order by d.created_at limit 40
     `;
-    return { people, queue };
+    return {
+      customers: customers.map((c) => ({
+        guest_phone: c.guest_phone,
+        guest_name: c.guest_name,
+        guest_email: c.guest_email,
+        trips: c.trips,
+        lastPickup: stamp(c.last_pickup),
+      })),
+      admins,
+      queue,
+    };
   });
 
 export const readDocument = createServerFn({ method: "POST" })
@@ -2504,13 +2956,12 @@ export const readDocument = createServerFn({ method: "POST" })
   .validator((value: unknown) => str(obj(value).id, "Document"))
   .handler(async ({ context, data: id }) => {
     const sql = await getSql();
-    const profile = await ensureProfile(sql, context.userId);
-    const rows = await sql<{ user_id: string; mime: string; filename: string; base64: string }>`
-      select user_id, mime, filename, encode(bytes, 'base64') as base64 from documents where id = ${id}
+    await owned(sql, context.userId);
+    const rows = await sql<{ mime: string; filename: string; base64: string }>`
+      select mime, filename, encode(bytes, 'base64') as base64 from documents where id = ${id}
     `;
     const doc = rows[0];
     if (!doc) throw new Error("Document not found.");
-    if (doc.user_id !== context.userId && profile.role !== "admin") throw new Error("You cannot open this document.");
     return { mime: doc.mime, filename: doc.filename, base64: doc.base64 };
   });
 
@@ -2519,8 +2970,17 @@ export const opsSupport = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const sql = await getSql();
     await owned(sql, context.userId);
-    const rows = await sql<{ id: string; category: string; message: string; status: string; reply: string | null; created_at: unknown; booking_id: string | null }>`
-      select id, category, message, status, reply, created_at, booking_id from support_requests order by created_at desc limit 60
+    const rows = await sql<{
+      id: string; category: string; message: string; status: string; reply: string | null;
+      contact_name: string; contact_phone: string; contact_email: string; booking_code: string; created_at: unknown;
+    }>`
+      select id, category, message, status, reply,
+             coalesce(contact_name, '') as contact_name,
+             coalesce(contact_phone, '') as contact_phone,
+             coalesce(contact_email, '') as contact_email,
+             coalesce(booking_code, '') as booking_code,
+             created_at
+      from support_requests order by created_at desc limit 60
     `;
     return rows.map((r) => ({
       id: r.id,
@@ -2528,7 +2988,10 @@ export const opsSupport = createServerFn({ method: "GET" })
       message: r.message,
       status: r.status,
       reply: r.reply,
-      booking_id: r.booking_id,
+      contact_name: r.contact_name,
+      contact_phone: r.contact_phone,
+      contact_email: r.contact_email,
+      booking_code: r.booking_code,
       at: stamp(r.created_at),
     }));
   });
@@ -2543,28 +3006,8 @@ export const replySupport = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     await owned(sql, context.userId);
-    const rows = await sql<{ user_id: string }>`update support_requests set reply = ${data.reply}, status = ${data.status}, updated_at = now()
-      where id = ${data.id} returning user_id`;
-    await notify(sql, rows[0]?.user_id ?? null, "The desk replied", data.reply, "/support");
+    await sql`update support_requests set reply = ${data.reply}, status = ${data.status}, updated_at = now() where id = ${data.id}`;
     return { ok: true as const };
-  });
-
-export const mySupport = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }) => {
-    const sql = await getSql();
-    const rows = await sql<{ id: string; category: string; message: string; status: string; reply: string | null; created_at: unknown }>`
-      select id, category, message, status, reply, created_at from support_requests
-      where user_id = ${context.userId} order by created_at desc
-    `;
-    return rows.map((r) => ({
-      id: r.id,
-      category: r.category,
-      message: r.message,
-      status: r.status,
-      reply: r.reply,
-      at: stamp(r.created_at),
-    }));
   });
 
 export const exportLedger = createServerFn({ method: "POST" })
@@ -2579,7 +3022,7 @@ export const exportLedger = createServerFn({ method: "POST" })
       pickup_at: unknown; return_at: unknown; rent: number; gst: number; deposit: number;
     }>`
       select b.public_code, b.status, b.source,
-             coalesce(nullif(p.display_name, ''), nullif(b.guest_name, ''), 'Guest') as customer_name,
+             coalesce(nullif(b.guest_name, ''), 'Guest') as customer_name,
              m.name as model_name, v.registration, l.city,
              b.pickup_at, b.return_at,
              coalesce((b.quote->>'rentTotalPaise')::int, 0) as rent,
@@ -2589,7 +3032,6 @@ export const exportLedger = createServerFn({ method: "POST" })
       join models m on m.slug = b.model_slug
       join locations l on l.id = b.location_id
       left join vehicles v on v.id = b.vehicle_id
-      left join profiles p on p.user_id = b.customer_user_id
       where b.pickup_at >= ${data.from}::timestamptz and b.pickup_at < ${data.to}::timestamptz
       order by b.pickup_at
     `;
@@ -2671,6 +3113,3 @@ export const exportLedger = createServerFn({ method: "POST" })
       })),
     });
   });
-
-
-

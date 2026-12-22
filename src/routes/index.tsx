@@ -11,7 +11,11 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "JPR Cars — Premium Self-Drive Rentals" },
-      { name: "description", content: "Book a self-drive car from JPR Cars with upfront tariff rules, direct hub handover, and digital inspection sheets." },
+      {
+        name: "description",
+        content:
+          "Book a self-drive car from JPR Cars with upfront tariff rules, direct hub handover, SMS OTP verification, and digital inspection sheets.",
+      },
     ],
   }),
   component: Home,
@@ -21,15 +25,20 @@ function Home() {
   const data = Route.useLoaderData();
   const { t } = useI18n();
   const navigate = useNavigate();
-  const [location, setLocation] = useState(data.locations[0]?.id ?? "");
+  const defaultLoc = data.locations[0]?.id ?? "";
+  const [location, setLocation] = useState(defaultLoc);
+  const [returnLocation, setReturnLocation] = useState(defaultLoc);
   const [pickup, setPickup] = useState(isoToIstLocal(data.suggested.pickup));
   const [returnAt, setReturnAt] = useState(isoToIstLocal(data.suggested.returnAt));
-  const selectedLoc = data.locations.find((l) => l.id === location) ?? data.locations[0];
+  const pickupLoc = data.locations.find((l) => l.id === location) ?? data.locations[0];
+  const returnLoc = data.locations.find((l) => l.id === returnLocation) ?? pickupLoc;
+  const isOutstation = Boolean((pickupLoc && !pickupLoc.is_hub) || (returnLoc && !returnLoc.is_hub));
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "AutoRental",
-    name: "JPR Cars",
-    description: "Self-drive car rental from the RS Puram hub with configurable outstation delivery.",
+    name: data.brand.legalName,
+    description: "Self-drive car rental with free hub pickup and configurable outstation delivery.",
     areaServed: data.locations.map((l) => l.city).join(", "),
     brand: data.brand.legalName,
   };
@@ -50,19 +59,20 @@ function Home() {
         <div className="absolute inset-0 mx-auto flex max-w-6xl flex-col justify-end px-4 pb-20 sm:px-6 md:pb-24">
           <div className="rise max-w-2xl">
             <p className="text-xs font-bold tracking-[0.22em] text-silver uppercase">
-              JPR CARS · SELF-DRIVE
+              JPR CARS · COIMBATORE
             </p>
             <h1 className="mt-3 text-4xl leading-[1.03] font-extrabold tracking-tight text-paper sm:text-6xl lg:text-7xl">
               {t("Drive yourself. No driver needed.")}
             </h1>
             <p className="mt-4 max-w-lg text-sm text-silver sm:text-base">
-              {t("Self-drive cars with direct pickup or city delivery, priced upfront.")}
+              {t("Reserve directly without creating an account. Verify your mobile, review the full fare, and drive out with a digital handover sheet.")}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 to="/fleet"
                 search={{
                   location,
+                  returnLocation,
                   pickup: istLocalToIso(pickup),
                   returnAt: istLocalToIso(returnAt),
                   category: "",
@@ -71,7 +81,7 @@ function Home() {
                   seats: "",
                   kmPlan: "fixed",
                   fuelPlan: "exclusive",
-                  fulfillment: selectedLoc?.is_hub ? "self" : "doorstep",
+                  fulfillment: isOutstation ? "doorstep" : "self",
                 }}
                 className={lightBtn}
               >
@@ -82,7 +92,7 @@ function Home() {
                 to="/policies"
                 className="inline-flex h-11 items-center justify-center border border-white/30 bg-obsidian/50 px-5 text-sm font-semibold text-platinum backdrop-blur-sm transition-colors hover:border-paper hover:bg-panel"
               >
-                {t("Published terms")}
+                {t("Rental terms")}
               </Link>
             </div>
           </div>
@@ -99,6 +109,7 @@ function Home() {
               to: "/fleet",
               search: {
                 location,
+                returnLocation,
                 pickup: istLocalToIso(pickup),
                 returnAt: istLocalToIso(returnAt),
                 category: "",
@@ -107,39 +118,56 @@ function Home() {
                 seats: "",
                 kmPlan: "fixed",
                 fuelPlan: "exclusive",
-                fulfillment: selectedLoc?.is_hub ? "self" : "doorstep",
+                fulfillment: isOutstation ? "doorstep" : "self",
               },
             });
           }}
         >
-          <label className="block text-sm md:col-span-4">
-            <span className="mb-1.5 block text-xs font-semibold tracking-[0.06em] text-mist uppercase">{t("City")}</span>
+          <label className="block text-sm md:col-span-3">
+            <span className="mb-1.5 block text-xs font-semibold tracking-[0.06em] text-mist uppercase">{t("Pickup location")}</span>
             <select
               className="h-11 w-full border border-line bg-platinum px-3 text-sm font-medium text-ink outline-none focus:border-obsidian"
               value={location}
-              onChange={(e) => setLocation(e.target.value)}
+              onChange={(e) => {
+                setLocation(e.target.value);
+                if (returnLocation === location) setReturnLocation(e.target.value);
+              }}
             >
               {data.locations.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {l.city} — {l.is_hub ? t("Free pickup") : `${inr(l.distance_km * data.policy.delivery_rate_per_km_paise)} each way`}
+                  {l.city} — {l.is_hub ? t("Free hub pickup") : `${inr(l.distance_km * data.policy.delivery_rate_per_km_paise)}`}
                 </option>
               ))}
             </select>
           </label>
           <label className="block text-sm md:col-span-3">
+            <span className="mb-1.5 block text-xs font-semibold tracking-[0.06em] text-mist uppercase">{t("Return location")}</span>
+            <select
+              className="h-11 w-full border border-line bg-platinum px-3 text-sm font-medium text-ink outline-none focus:border-obsidian"
+              value={returnLocation}
+              onChange={(e) => setReturnLocation(e.target.value)}
+            >
+              {data.locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.city} — {l.is_hub ? t("Free hub return") : `${inr(l.distance_km * data.policy.delivery_rate_per_km_paise)}`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm md:col-span-2">
             <span className="mb-1.5 block text-xs font-semibold tracking-[0.06em] text-mist uppercase">{t("Pickup")}</span>
             <input
-              className="h-11 w-full border border-line bg-platinum px-3 text-sm font-medium text-ink outline-none focus:border-obsidian"
+              className="h-11 w-full border border-line bg-platinum px-2.5 text-sm font-medium text-ink outline-none focus:border-obsidian"
               type="datetime-local"
               value={pickup}
               onChange={(e) => setPickup(e.target.value)}
               required
             />
           </label>
-          <label className="block text-sm md:col-span-3">
+          <label className="block text-sm md:col-span-2">
             <span className="mb-1.5 block text-xs font-semibold tracking-[0.06em] text-mist uppercase">{t("Return")}</span>
             <input
-              className="h-11 w-full border border-line bg-platinum px-3 text-sm font-medium text-ink outline-none focus:border-obsidian"
+              className="h-11 w-full border border-line bg-platinum px-2.5 text-sm font-medium text-ink outline-none focus:border-obsidian"
               type="datetime-local"
               value={returnAt}
               onChange={(e) => setReturnAt(e.target.value)}
@@ -186,16 +214,32 @@ function Home() {
         </div>
       </section>
 
-      {/* Fleet Preview or Showroom Empty State */}
+      {/* Fleet Preview */}
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
         <div className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-bold tracking-[0.18em] text-mist uppercase">{t("Fleet")}</p>
             <h2 className="mt-1.5 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
-              {data.models.length > 0 ? t("Ready for handover") : t("Fleet publishing in progress")}
+              {data.models.length > 0 ? t("Ready for handover") : t("Showroom catalogue")}
             </h2>
           </div>
-          <Link to="/fleet" search={{ location, pickup: istLocalToIso(pickup), returnAt: istLocalToIso(returnAt), category: "", transmission: "", fuel: "", seats: "", kmPlan: "fixed", fuelPlan: "exclusive", fulfillment: selectedLoc?.is_hub ? "self" : "doorstep" }} className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
+          <Link
+            to="/fleet"
+            search={{
+              location,
+              returnLocation,
+              pickup: istLocalToIso(pickup),
+              returnAt: istLocalToIso(returnAt),
+              category: "",
+              transmission: "",
+              fuel: "",
+              seats: "",
+              kmPlan: "fixed",
+              fuelPlan: "exclusive",
+              fulfillment: isOutstation ? "doorstep" : "self",
+            }}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
+          >
             {t("View all")}
             <ArrowRight className="size-3.5" />
           </Link>
@@ -210,11 +254,12 @@ function Home() {
                 params={{ slug: car.slug }}
                 search={{
                   location,
+                  returnLocation,
                   pickup: istLocalToIso(pickup),
                   returnAt: istLocalToIso(returnAt),
                   kmPlan: "fixed",
                   fuelPlan: "exclusive",
-                  fulfillment: selectedLoc?.is_hub ? "self" : "doorstep",
+                  fulfillment: isOutstation ? "doorstep" : "self",
                   coupon: "",
                 }}
                 className="card-lift group block border border-line bg-paper"
@@ -245,26 +290,21 @@ function Home() {
             <div className="overflow-hidden border border-line bg-obsidian text-platinum">
               <img
                 src="/images/hub-bay.jpg"
-                alt="RS Puram handover bay"
+                alt="Direct handover bay"
                 referrerPolicy="no-referrer"
                 className="aspect-[3/2] w-full object-cover opacity-85"
               />
               <div className="p-6">
                 <p className="text-xs font-bold tracking-[0.18em] text-silver uppercase">Direct Handover Hub</p>
                 <h3 className="mt-2 text-2xl font-bold tracking-tight text-paper">
-                  Live vehicles are published directly by the desk
+                  Verified vehicles only
                 </h3>
                 <p className="mt-2 text-sm text-silver">
-                  All placeholder listings have been removed. Once models and verified registrations are added from Operations, live pricing and instant availability appear here automatically.
+                  Live pricing and real-time availability appear here as soon as inspected registrations are published.
                 </p>
-                <div className="mt-5 flex flex-wrap gap-3">
-                  <Link to="/ops" search={{ section: "fleet", id: "" }} className={lightBtn}>
-                    Open Operations
-                  </Link>
-                  <Link to="/policies" className="inline-flex h-11 items-center justify-center border border-white/25 px-4 text-sm font-semibold text-platinum hover:border-paper">
-                    Read tariff terms
-                  </Link>
-                </div>
+                <Link to="/policies" className={`${lightBtn} mt-5`}>
+                  Read rental terms
+                </Link>
               </div>
             </div>
             <div className="overflow-hidden border border-line bg-paper">
@@ -277,13 +317,13 @@ function Home() {
               <div className="p-6">
                 <p className="text-xs font-bold tracking-[0.18em] text-mist uppercase">Digital Handover Sheet</p>
                 <h3 className="mt-2 text-2xl font-bold tracking-tight text-ink">
-                  Every trip logged with photos, marks & signatures
+                  Every trip documented end to end
                 </h3>
                 <p className="mt-2 text-sm text-mist">
-                  15-point checklist, hub and customer odometer readings, fuel level, FASTag balance, damage diagram, and server-verified GST billing included on every rental.
+                  15-point checklist, hub and customer odometer readings, fuel level, FASTag balance, damage diagram, and digital signatures on every booking.
                 </p>
-                <Link to="/policies" className={`${ghostBtn} mt-5`}>
-                  Review commercial terms
+                <Link to="/bookings/lookup" className={`${ghostBtn} mt-5`}>
+                  Find existing booking
                 </Link>
               </div>
             </div>
@@ -296,14 +336,14 @@ function Home() {
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <p className="text-xs font-bold tracking-[0.2em] text-silver uppercase">How it works</p>
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-paper sm:text-4xl">
-            Four steps to the road
+            Book directly, no account required
           </h2>
           <div className="mt-10 grid gap-px bg-white/10 md:grid-cols-4">
             {[
-              ["01", "Pick city and dates", "Choose pickup or delivery, then set your dates and times."],
-              ["02", "Check the full fare", "Hire fare, delivery both ways, 18% GST and deposit are calculated upfront."],
-              ["03", "Upload ID and pay", "Upload your driving licence and ID, then share your payment reference for desk confirmation."],
-              ["04", "Handover and return", "Sign the handover sheet when taking the car, and collect the deposit refund after inspection."],
+              ["01", "Select route and dates", "Choose pickup and return locations with your dates and times."],
+              ["02", "Review complete cost", "Hire fare, delivery charges, 18% GST and refundable deposit are calculated upfront."],
+              ["03", "Verify mobile via OTP", "Enter your contact details, verify your mobile number, and accept the rental terms."],
+              ["04", "Pay and receive receipt", "Complete secure online payment to confirm your booking ID and printable receipt."],
             ].map(([n, heading, line]) => (
               <div key={n} className="bg-panel p-6">
                 <p className="text-xs font-extrabold tracking-[0.2em] text-champagne tabular-nums">{n}</p>
@@ -337,11 +377,19 @@ function Home() {
                   <h3 className="text-2xl font-extrabold tracking-tight text-ink">{l.city}</h3>
                   <MapPin className="mt-1 size-4 shrink-0 text-mist" strokeWidth={1.75} />
                 </div>
-                <p className="mt-1 text-sm font-semibold text-ink">{l.name}</p>
-                <p className="mt-2 text-sm text-mist">{l.is_hub ? l.address : t("Outstation delivery")}</p>
+                <p className="mt-1 text-sm font-semibold text-ink">
+                  {l.is_hub ? t("Primary self-drive hub") : l.name !== l.city ? l.name : t("Outstation delivery")}
+                </p>
+                <p className="mt-2 text-sm text-mist">
+                  {l.is_hub
+                    ? l.address && l.address !== l.city
+                      ? l.address
+                      : t("Direct pickup and return")
+                    : t("Outstation delivery — approval required before payment")}
+                </p>
                 <p className="mt-3 text-sm font-semibold text-ink tabular-nums">
                   {l.is_hub
-                    ? t("Free pickup")
+                    ? t("Free pickup & return")
                     : `${l.distance_km} km · ${l.transit_hours} h · ${inr(l.distance_km * data.policy.delivery_rate_per_km_paise)} each way`}
                 </p>
                 <p className="mt-1 text-xs text-mist tabular-nums">{l.operating_open}–{l.operating_close} IST</p>
