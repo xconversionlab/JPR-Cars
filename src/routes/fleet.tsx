@@ -29,8 +29,8 @@ function readSearch(search: Record<string, unknown>): FleetSearch {
     transmission: typeof search.transmission === "string" ? search.transmission : "",
     fuel: typeof search.fuel === "string" ? search.fuel : "",
     seats: typeof search.seats === "string" ? search.seats : "",
-    kmPlan: search.kmPlan === "unlimited" ? "unlimited" : "fixed",
-    fuelPlan: search.fuelPlan === "inclusive" ? "inclusive" : "exclusive",
+    kmPlan: "fixed",
+    fuelPlan: "exclusive",
     fulfillment: search.fulfillment === "doorstep" ? "doorstep" : "self",
   };
 }
