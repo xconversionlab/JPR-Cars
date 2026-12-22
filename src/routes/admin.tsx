@@ -729,13 +729,13 @@ function Fleet() {
                 blurb: String(fd.get("blurb") || ""),
                 features: String(fd.get("features") || ""),
                 heroImage: String(fd.get("heroImage") || ""),
-                depositPaise: n("depositPaise"),
-                dailyPaise: n("dailyPaise"),
-                hourlyPaise: n("hourlyPaise"),
-                weeklyPaise: n("weeklyPaise"),
-                monthlyPaise: n("monthlyPaise"),
+                depositPaise: rupeesToPaise(n("depositPaise")),
+                dailyPaise: rupeesToPaise(n("dailyPaise")),
+                hourlyPaise: rupeesToPaise(n("hourlyPaise")),
+                weeklyPaise: rupeesToPaise(n("weeklyPaise")),
+                monthlyPaise: rupeesToPaise(n("monthlyPaise")),
                 includedKm: n("includedKm"),
-                extraKmPaise: n("extraKmPaise"),
+                extraKmPaise: rupeesToPaise(n("extraKmPaise")),
                 active: fd.get("active") === "on",
               },
             })
@@ -767,13 +767,13 @@ function Fleet() {
             <option value="electric">Electric</option>
           </select>
           <Num name="seats" label="Seats" def={editingModel?.seats ?? 5} />
-          <Num name="dailyPaise" label="Daily paise" def={editingModel?.daily_paise ?? 250000} />
-          <Num name="depositPaise" label="Deposit paise" def={editingModel?.deposit_paise ?? 300000} />
-          <Num name="hourlyPaise" label="Hourly paise" def={editingModel?.hourly_paise ?? 18000} />
-          <Num name="weeklyPaise" label="Weekly paise" def={editingModel?.weekly_paise ?? 1500000} />
-          <Num name="monthlyPaise" label="Monthly paise" def={editingModel?.monthly_paise ?? 5200000} />
+          <Money name="dailyPaise" label="Daily ₹" def={editingModel?.daily_paise ?? 250000} />
+          <Money name="depositPaise" label="Deposit ₹" def={editingModel?.deposit_paise ?? 400000} />
+          <Money name="hourlyPaise" label="Hourly ₹" def={editingModel?.hourly_paise ?? 18000} />
+          <Money name="weeklyPaise" label="Weekly ₹" def={editingModel?.weekly_paise ?? 1500000} />
+          <Money name="monthlyPaise" label="Monthly ₹" def={editingModel?.monthly_paise ?? 5200000} />
           <Num name="includedKm" label="Included km/24h" def={editingModel?.included_km_per_day ?? 300} />
-          <Num name="extraKmPaise" label="Extra km paise (other seat counts)" def={editingModel?.extra_km_paise ?? 700} />
+          <Money name="extraKmPaise" label="Extra km ₹ (other seat counts)" def={editingModel?.extra_km_paise ?? 700} />
           <p className="text-xs text-silver md:col-span-2">5-seater: ₹7/km. 7-seater: ₹12/km. These rates are applied automatically based on seating capacity.</p>
           <input name="heroImage" defaultValue={editingModel?.hero_image ?? ""} placeholder="Hero image URL (optional)" className={`${inputCls} md:col-span-2`} />
           <input name="features" defaultValue={(editingModel?.features ?? []).join(", ")} placeholder="Features (comma separated)" className={inputCls} />
@@ -1019,17 +1019,17 @@ function Fleet() {
                     void savePrices({
                       data: {
                         slug: m.slug,
-                        hourlyPaise: n("hourly"),
-                        dailyPaise: n("daily"),
-                        weeklyPaise: n("weekly"),
-                        monthlyPaise: n("monthly"),
+                        hourlyPaise: rupeesToPaise(n("hourly")),
+                        dailyPaise: rupeesToPaise(n("daily")),
+                        weeklyPaise: rupeesToPaise(n("weekly")),
+                        monthlyPaise: rupeesToPaise(n("monthly")),
                         includedKm: n("km"),
-                        extraKmPaise: n("extra"),
-                        unlimitedPaise: n("unlimited"),
-                        fuelPaise: n("fuel"),
+                        extraKmPaise: rupeesToPaise(n("extra")),
+                        unlimitedPaise: 0,
+                        fuelPaise: 0,
                         weekendPct: n("weekend"),
                         minHours: n("min"),
-                        depositPaise: n("deposit"),
+                        depositPaise: rupeesToPaise(n("deposit")),
                       },
                     })
                       .then(() => {
@@ -1039,17 +1039,15 @@ function Fleet() {
                       .catch((err: unknown) => setNotice({ msg: errMsg(err, "Could not save tariff"), tone: "error" }));
                   }}
                 >
-                  <Num name="hourly" label="Hourly paise" def={m.hourly_paise} />
-                  <Num name="daily" label="Daily paise" def={m.daily_paise} />
-                  <Num name="weekly" label="Weekly paise" def={m.weekly_paise} />
-                  <Num name="monthly" label="Monthly paise" def={m.monthly_paise} />
+                  <Money name="hourly" label="Hourly ₹" def={m.hourly_paise} />
+                  <Money name="daily" label="Daily ₹" def={m.daily_paise} />
+                  <Money name="weekly" label="Weekly ₹" def={m.weekly_paise} />
+                  <Money name="monthly" label="Monthly ₹" def={m.monthly_paise} />
                   <Num name="km" label="Km / day" def={m.included_km_per_day} />
-                  {m.seats === 5 || m.seats === 7 ? <div className="text-sm text-silver"><input type="hidden" name="extra" value={m.seats === 5 ? 700 : 1200} />Extra km: {m.seats === 5 ? "₹7/km" : "₹12/km"}</div> : <Num name="extra" label="Extra km paise" def={m.extra_km_paise} />}
-                  <Num name="unlimited" label="Unlimited / day" def={m.unlimited_per_day_paise} />
-                  <Num name="fuel" label="Fuel / day" def={m.fuel_inclusive_per_day_paise} />
+                  {m.seats === 5 || m.seats === 7 ? <div className="text-sm text-silver"><input type="hidden" name="extra" value={m.seats === 5 ? 7 : 12} />Extra km: {m.seats === 5 ? "₹7/km" : "₹12/km"}</div> : <Money name="extra" label="Extra km ₹" def={m.extra_km_paise} />}
                   <Num name="weekend" label="Weekend %" def={m.weekend_surcharge_pct} />
                   <Num name="min" label="Min hours" def={m.min_hours} />
-                  <Num name="deposit" label="Deposit paise" def={m.deposit_paise} />
+                  <Money name="deposit" label="Deposit ₹" def={m.deposit_paise} />
                   <div className="flex items-end">
                     <button className={`${ghostBtn} w-full`} type="submit">Save tariff</button>
                   </div>
@@ -1125,6 +1123,19 @@ function Fleet() {
         ) : null}
       </section>
     </div>
+  );
+}
+
+function rupeesToPaise(value: number): number {
+  return Math.round(value * 100);
+}
+
+function Money({ name, label, def }: { name: string; label: string; def: number }) {
+  return (
+    <label className="text-xs text-silver">
+      {label}
+      <input name={name} type="number" min="0" step="0.01" defaultValue={def / 100} className={`mt-1 ${inputCls}`} />
+    </label>
   );
 }
 
@@ -1418,8 +1429,8 @@ function BookingEditor({
                 approveOutstationBooking({
                   data: {
                     id: booking.id,
-                    deliveryPaise: Number(fd.get("deliveryPaise") || 0),
-                    collectionPaise: Number(fd.get("collectionPaise") || 0),
+                    deliveryPaise: rupeesToPaise(Number(fd.get("deliveryPaise") || 0)),
+                    collectionPaise: rupeesToPaise(Number(fd.get("collectionPaise") || 0)),
                     transitHours: Number(fd.get("transitHours") || 0),
                     note: String(fd.get("note") || ""),
                   },
@@ -1431,8 +1442,8 @@ function BookingEditor({
           <p className="text-xs font-bold uppercase tracking-[0.1em] text-paper md:col-span-4">
             Approve outstation delivery charges & lead time
           </p>
-          <Num name="deliveryPaise" label="Outbound delivery paise" def={currentDelivery} />
-          <Num name="collectionPaise" label="Return collection paise" def={currentCollection} />
+          <Money name="deliveryPaise" label="Outbound delivery ₹" def={currentDelivery} />
+          <Money name="collectionPaise" label="Return collection ₹" def={currentCollection} />
           <Num name="transitHours" label="Transit hours each way" def={booking.transitHours} />
           <label className="text-xs text-silver">
             Note to customer
@@ -1589,16 +1600,16 @@ function BookingEditor({
                   data: {
                     id: booking.id,
                     actualReturn: actualRaw ? istLocalToIso(actualRaw) : "",
-                    fuelRefillPaise: Number(fd.get("fuelRefill") || 0),
-                    fastagPaise: Number(fd.get("fastag") || 0),
+                    fuelRefillPaise: rupeesToPaise(Number(fd.get("fuelRefill") || 0)),
+                    fastagPaise: rupeesToPaise(Number(fd.get("fastag") || 0)),
                     overspeed126Count: Number(fd.get("os126") || 0),
                     overspeed136Count: Number(fd.get("os136") || 0),
                     dirtyReturned: fd.get("dirty") === "on",
-                    cleaningPaise: Number(fd.get("cleaning") || 0),
-                    damagePaise: Number(fd.get("damage") || 0),
+                    cleaningPaise: rupeesToPaise(Number(fd.get("cleaning") || 0)),
+                    damagePaise: rupeesToPaise(Number(fd.get("damage") || 0)),
                     downtimeDays: Number(fd.get("downtimeDays") || 0),
-                    challanPaise: Number(fd.get("challan") || 0),
-                    otherPaise: Number(fd.get("other") || 0),
+                    challanPaise: rupeesToPaise(Number(fd.get("challan") || 0)),
+                    otherPaise: rupeesToPaise(Number(fd.get("other") || 0)),
                     remarks: String(fd.get("remarks") || ""),
                     officeSignedBy: String(fd.get("signedBy") || ""),
                   },
@@ -1612,18 +1623,18 @@ function BookingEditor({
             Actual return time
             <input name="actualReturn" type="datetime-local" defaultValue={isoToIstLocal(booking.returnAt)} className={`mt-1 ${inputCls}`} />
           </label>
-          <Num name="fuelRefill" label="Fuel refill paise (+₹500 auto)" def={0} />
-          <Num name="fastag" label="FASTag usage paise" def={0} />
+          <Money name="fuelRefill" label="Fuel refill ₹ (+₹500 auto)" def={0} />
+          <Money name="fastag" label="FASTag usage ₹" def={0} />
           <Num name="os126" label="Overspeed 126-135 count" def={0} />
           <Num name="os136" label="Overspeed >135 count" def={0} />
           <label className="flex items-center gap-2 pt-5 text-xs text-silver">
             <input name="dirty" type="checkbox" /> Returned dirty
           </label>
-          <Num name="cleaning" label="Cleaning override paise" def={0} />
-          <Num name="damage" label="New damage paise" def={0} />
+          <Money name="cleaning" label="Cleaning override ₹" def={0} />
+          <Money name="damage" label="New damage ₹" def={0} />
           <Num name="downtimeDays" label="Damage downtime days" def={0} />
-          <Num name="challan" label="Traffic challan paise" def={0} />
-          <Num name="other" label="Other charges paise" def={0} />
+          <Money name="challan" label="Traffic challan ₹" def={0} />
+          <Money name="other" label="Other charges ₹" def={0} />
           <label className="text-xs text-silver">
             Desk signature
             <input name="signedBy" defaultValue={booking.returnSheet?.officeSignedBy ?? ""} className={`mt-1 ${inputCls}`} />
@@ -1645,7 +1656,7 @@ function BookingEditor({
                 recordChallan({
                   data: {
                     id: booking.id,
-                    amountPaise: Number(fd.get("amount") || 0),
+                    amountPaise: rupeesToPaise(Number(fd.get("amount") || 0)),
                     reference: String(fd.get("reference") || ""),
                     note: String(fd.get("note") || ""),
                   },
@@ -1655,7 +1666,7 @@ function BookingEditor({
           }}
         >
           <p className="text-xs font-semibold uppercase tracking-[0.06em] text-silver md:col-span-4">Traffic challan</p>
-          <input name="amount" type="number" placeholder="Challan paise" className={inputCls} required />
+          <input name="amount" type="number" placeholder="Challan amount (₹)" step="0.01" className={inputCls} required />
           <input name="reference" placeholder="E-challan number" className={inputCls} />
           <input name="note" placeholder="Violation details" className={inputCls} required />
           <button className={ghostBtn} type="submit">Add challan</button>
@@ -1780,16 +1791,16 @@ function Pricing() {
               free_cancel_hours: n("free"),
               cancel_fee_pct: n("fee"),
               cancel_fee_pct_after_start: n("after"),
-              late_per_hour_paise: n("late"),
-              fuel_short_per_10pct_paise: n("fuel"),
-              fuel_service_fee_paise: n("fuelFee"),
-              delivery_rate_per_km_paise: n("deliveryRate"),
-              default_deposit_paise: n("deposit"),
+              late_per_hour_paise: rupeesToPaise(n("late")),
+              fuel_short_per_10pct_paise: rupeesToPaise(n("fuel")),
+              fuel_service_fee_paise: rupeesToPaise(n("fuelFee")),
+              delivery_rate_per_km_paise: rupeesToPaise(n("deliveryRate")),
+              default_deposit_paise: rupeesToPaise(n("deposit")),
               speed_limit_kmh: n("speedLimit"),
               speed_tier1_max_kmh: n("speedTier1Max"),
-              speed_tier1_fee_paise: n("speedTier1Fee"),
-              speed_tier2_fee_paise: n("speedTier2Fee"),
-              cleaning_fee_paise: n("cleaning"),
+              speed_tier1_fee_paise: rupeesToPaise(n("speedTier1Fee")),
+              speed_tier2_fee_paise: rupeesToPaise(n("speedTier2Fee")),
+              cleaning_fee_paise: rupeesToPaise(n("cleaning")),
               reservation_hold_minutes: n("hold"),
               payment_hold_hours: n("pay"),
               max_days: n("max"),
@@ -1808,20 +1819,20 @@ function Pricing() {
         <label className="text-xs text-silver md:col-span-3">Hub Label / Location<input name="hubAddress" defaultValue={p.hub_address} className={`mt-1 ${inputCls}`} /></label>
         <label className="text-xs text-silver">Support Phone<input name="phone" defaultValue={p.support_phone} className={`mt-1 ${inputCls}`} /></label>
         <label className="text-xs text-silver">Support Email<input name="email" defaultValue={p.support_email} className={`mt-1 ${inputCls}`} /></label>
-        <Num name="deliveryRate" label="Delivery paise / km" def={p.delivery_rate_per_km_paise} />
-        <Num name="deposit" label="Default deposit paise" def={p.default_deposit_paise} />
-        <Num name="fuelFee" label="Fuel service fee paise" def={p.fuel_service_fee_paise} />
+        <Money name="deliveryRate" label="Delivery ₹ / km" def={p.delivery_rate_per_km_paise} />
+        <Money name="deposit" label="Default deposit ₹" def={p.default_deposit_paise} />
+        <Money name="fuelFee" label="Fuel service fee ₹" def={p.fuel_service_fee_paise} />
         <Num name="speedLimit" label="Speed limit km/h" def={p.speed_limit_kmh} />
         <Num name="speedTier1Max" label="Tier 1 max km/h" def={p.speed_tier1_max_kmh} />
-        <Num name="speedTier1Fee" label="Overspeed tier 1 paise" def={p.speed_tier1_fee_paise} />
-        <Num name="speedTier2Fee" label="Overspeed tier 2 paise" def={p.speed_tier2_fee_paise} />
-        <Num name="cleaning" label="Cleaning fee paise" def={p.cleaning_fee_paise} />
+        <Money name="speedTier1Fee" label="Overspeed tier 1 ₹" def={p.speed_tier1_fee_paise} />
+        <Money name="speedTier2Fee" label="Overspeed tier 2 ₹" def={p.speed_tier2_fee_paise} />
+        <Money name="cleaning" label="Cleaning fee ₹" def={p.cleaning_fee_paise} />
         <Num name="gst" label="GST %" def={p.gst_pct} />
         <Num name="free" label="Free cancel hours" def={p.free_cancel_hours} />
         <Num name="fee" label="Cancel fee %" def={p.cancel_fee_pct} />
         <Num name="after" label="After start %" def={p.cancel_fee_pct_after_start} />
-        <Num name="late" label="Late paise / hour" def={p.late_per_hour_paise} />
-        <Num name="fuel" label="Fuel short / 10%" def={p.fuel_short_per_10pct_paise} />
+        <Money name="late" label="Late ₹ / hour" def={p.late_per_hour_paise} />
+        <Money name="fuel" label="Fuel short / 10% (₹)" def={p.fuel_short_per_10pct_paise} />
         <Num name="hold" label="Reserve minutes" def={p.reservation_hold_minutes} />
         <Num name="pay" label="Payment hours" def={p.payment_hold_hours} />
         <Num name="max" label="Max days" def={p.max_days} />
@@ -2313,7 +2324,7 @@ function Places() {
                   isHub: fd.get("isHub") === "on",
                   distanceKm: Number(fd.get("distance") || 0),
                   transitHours: Number(fd.get("transit") || 0),
-                  deliveryFeePaise: Number(fd.get("fee") || 0),
+                  deliveryFeePaise: rupeesToPaise(Number(fd.get("fee") || 0)),
                   open: String(fd.get("open")),
                   close: String(fd.get("close")),
                   active: fd.get("active") === "on",
@@ -2337,7 +2348,7 @@ function Places() {
             <input name="address" defaultValue={l.address} className={`${inputCls} md:col-span-2`} required />
             <Num name="distance" label="One-way km" def={l.distance_km} />
             <Num name="transit" label="Transit hours" def={l.transit_hours} />
-            <Num name="fee" label="Fallback fee paise" def={l.delivery_fee_paise} />
+            <Money name="fee" label="Fallback fee ₹" def={l.delivery_fee_paise} />
             <div className="flex items-end gap-4 pb-2 text-xs">
               <label className="flex items-center gap-1.5"><input name="isHub" type="checkbox" defaultChecked={l.is_hub} /> Hub</label>
               <label className="flex items-center gap-1.5"><input name="active" type="checkbox" defaultChecked={l.active} /> Active</label>
@@ -2366,7 +2377,7 @@ function Places() {
               isHub: false,
               distanceKm: Number(fd.get("distance") || 0),
               transitHours: Number(fd.get("transit") || 0),
-              deliveryFeePaise: Number(fd.get("fee") || 0),
+              deliveryFeePaise: rupeesToPaise(Number(fd.get("fee") || 0)),
               open: String(fd.get("open")),
               close: String(fd.get("close")),
               active: true,
@@ -2388,7 +2399,7 @@ function Places() {
         <input name="lng" placeholder="Lng" className={inputCls} required />
         <input name="distance" type="number" placeholder="One-way km" className={inputCls} required />
         <input name="transit" type="number" placeholder="Transit hours" className={inputCls} required />
-        <input name="fee" type="number" placeholder="Fallback fee paise" defaultValue={0} className={inputCls} />
+        <input name="fee" type="number" placeholder="Fallback fee (₹)" step="0.01" defaultValue={0} className={inputCls} />
         <input name="open" defaultValue="06:00" className={inputCls} />
         <input name="close" defaultValue="22:00" className={inputCls} />
         <button className={primaryBtn} type="submit">Add city</button>
