@@ -1411,10 +1411,13 @@ export const bootstrapAdmin = createServerFn({ method: "POST" })
     }
     const { getAdminEnv, safeEqualSecret } = await import("./admin-onboarding.server");
     const env = getAdminEnv();
-    if (env.email && data.email !== env.email) {
+    if (!env.email || !env.setupCode) {
+      throw new Error("Administrator onboarding is disabled until the deployment owner configures ADMIN_EMAIL and ADMIN_SETUP_CODE.");
+    }
+    if (data.email !== env.email) {
       throw new Error("This email is not authorized as the initial administrator.");
     }
-    if (env.setupCode && !safeEqualSecret(data.setupCode, env.setupCode)) {
+    if (!safeEqualSecret(data.setupCode, env.setupCode)) {
       throw new Error("Invalid administrator setup code.");
     }
     const { auth } = await import("@/lib/auth/server");
@@ -1442,7 +1445,7 @@ export const getOpsAccess = createServerFn({ method: "GET" })
     const inviteRow = await sql<{ value: unknown }>`select value from business_config where key = 'ops_invite_hash'`;
     const hasInvite = typeof inviteRow[0]?.value === "string" && inviteRow[0].value.length > 0;
     const { email: adminEmail, setupCode } = getAdminEnv();
-    const emailAuthorized = Boolean(adminEmail && profile.email.trim().toLowerCase() === adminEmail);
+    const emailAuthorized = false; // Never elevate a session using email alone.
     const setupConfigured = Boolean(setupCode || hasInvite);
     return {
       role: profile.role,
@@ -1463,7 +1466,7 @@ export const claimDesk = createServerFn({ method: "POST" })
     const profile = await ensureProfile(sql, context.userId);
     if (profile.role === "admin") return { ok: true as const };
     const { email: adminEmail, setupCode } = getAdminEnv();
-    if (adminEmail && profile.email.trim().toLowerCase() === adminEmail) {
+    if (adminEmail && setupCode && profile.email.trim().toLowerCase() === adminEmail && data.code && safeEqualSecret(data.code, setupCode)) {
       await sql`update profiles set role = 'admin' where user_id = ${context.userId}`;
       await audit(sql, context.userId, "ops.claim_email", "profile", context.userId, {});
       return { ok: true as const };
@@ -1474,7 +1477,7 @@ export const claimDesk = createServerFn({ method: "POST" })
       throw new Error("Administrator access is restricted.");
     }
     if (!data.code) throw new Error("Enter a valid administrator setup or invite code.");
-    if (setupCode && safeEqualSecret(data.code, setupCode)) {
+    if (adminEmail && profile.email.trim().toLowerCase() === adminEmail && setupCode && safeEqualSecret(data.code, setupCode)) {
       await sql`update profiles set role = 'admin' where user_id = ${context.userId}`;
       await audit(sql, context.userId, "ops.claim_setup_code", "profile", context.userId, {});
       return { ok: true as const };
