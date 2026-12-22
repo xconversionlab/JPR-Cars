@@ -45,7 +45,7 @@ export const Route = createFileRoute("/cars/$slug")({
       {
         name: "description",
         content:
-          "View the server-calculated rental cost, refundable deposit, delivery charges, verify your mobile via OTP, and reserve directly.",
+          "View your transparent rental fare, refundable deposit, delivery charges, verify your mobile via OTP, and reserve directly.",
       },
     ],
   }),
@@ -475,7 +475,7 @@ function CarPage() {
                 <p className="flex items-start gap-2 text-xs text-mist">
                   <ShieldAlert className="mt-0.5 size-3.5 shrink-0 text-ink" />
                   <span>
-                    SMS OTP delivery is not configured yet in Admin → Integrations (MSG91 or Twilio required). OTP cannot be simulated.
+                    Mobile OTP verification is temporarily unavailable. Please try again shortly or contact our support desk.
                   </span>
                 </p>
               ) : null}

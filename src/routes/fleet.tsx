@@ -67,7 +67,7 @@ function FleetPage() {
           <p className="text-xs font-bold tracking-[0.2em] text-silver uppercase">Self-Drive Catalogue</p>
           <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-paper sm:text-5xl">{t("Fleet")}</h1>
           <p className="mt-2 max-w-xl text-sm text-silver">
-            Live availability calculated on the server including outstation delivery transit blocks.
+            Real-time vehicle availability, including transit time for outstation deliveries.
           </p>
         </div>
       </div>

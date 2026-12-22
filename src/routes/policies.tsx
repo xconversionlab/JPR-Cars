@@ -72,7 +72,7 @@ function PoliciesPage() {
     },
     {
       title: t("Booking confirmation"),
-      body: `Reservations require mobile OTP verification and acceptance of these terms (${policy.terms_version || "v1"}). Payment hold window is ${policy.payment_hold_hours} hours; confirmed bookings are finalised only after server-side payment verification.`,
+      body: `Reservations require mobile OTP verification and acceptance of these terms (${policy.terms_version || "v1"}). Payment hold window is ${policy.payment_hold_hours} hours; confirmed bookings are finalised once payment is verified.`,
     },
   ];
 
@@ -85,7 +85,7 @@ function PoliciesPage() {
           </p>
           <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-paper sm:text-5xl">{t("Rental terms")}</h1>
           <p className="mt-3 max-w-xl text-sm text-silver">
-            Every tariff rule below is loaded directly from the live operations configuration.
+            Transparent tariffs, security deposit, and terms applicable to every JPR Cars rental.
           </p>
         </div>
       </div>

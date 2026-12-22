@@ -146,7 +146,6 @@ export function Shell({ children }: { children: ReactNode }) {
               <Link to="/policies" className="whitespace-nowrap transition-colors hover:text-paper">{t("Terms")}</Link>
               <Link to="/support" className="whitespace-nowrap transition-colors hover:text-paper">{t("Support")}</Link>
               <Link to="/bookings/lookup" className="whitespace-nowrap transition-colors hover:text-paper">{t("Find booking")}</Link>
-              <Link to="/admin" search={{ section: "desk", id: "" }} className="whitespace-nowrap text-silver/70 transition-colors hover:text-paper">{t("Admin")}</Link>
             </div>
           </div>
           <div className="mt-8 flex flex-col gap-2 border-t border-white/10 pt-5 text-xs text-silver/70 sm:flex-row sm:items-center sm:justify-between">
@@ -219,8 +218,8 @@ export function CarImage({
           alt="JPR Cars"
           className="h-9 w-auto opacity-75"
         />
-        <span className="mt-2 text-[11px] font-medium tracking-[0.14em] uppercase opacity-70">
-          Photo pending
+        <span className="mt-2 text-[11px] font-medium tracking-[0.18em] uppercase opacity-70">
+          JPR Cars
         </span>
       </div>
     );

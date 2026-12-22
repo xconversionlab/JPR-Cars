@@ -158,7 +158,7 @@ function BookingPage() {
               },
             })
               .then(() => {
-                setNotice("Payment verified on the server. Your booking is confirmed.");
+                setNotice("Payment verified. Your booking is confirmed.");
                 return load();
               })
               .catch((err: unknown) => {
@@ -339,7 +339,7 @@ function BookingPage() {
                 {data.razorpayConfigured ? (
                   <div className="space-y-3">
                     <p className="text-sm text-mist">
-                      Pay <strong className="text-ink tabular-nums">{inr(quote.payableNowPaise)}</strong> securely via Razorpay. Your booking is confirmed only after server-side payment verification.
+                      Pay <strong className="text-ink tabular-nums">{inr(quote.payableNowPaise)}</strong> securely online. Your booking is confirmed as soon as payment is verified.
                     </p>
                     <button
                       type="button"
@@ -352,7 +352,7 @@ function BookingPage() {
                   </div>
                 ) : (
                   <p className="border border-line bg-platinum p-3.5 text-xs text-mist">
-                    Online payment gateway (Razorpay) is not configured yet in Admin → Integrations. You may submit your bank/UPI transfer reference below for desk confirmation.
+                    Online checkout is currently unavailable. Please submit your UPI or bank transfer reference below for confirmation.
                   </p>
                 )}
 
