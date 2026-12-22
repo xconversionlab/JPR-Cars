@@ -1636,7 +1636,7 @@ export const saveModel = createServerFn({ method: "POST" })
       weeklyPaise: intOr(o.weeklyPaise, 1500000),
       monthlyPaise: intOr(o.monthlyPaise, 5200000),
       includedKm: intOr(o.includedKm, 300),
-      extraKmPaise: intOr(o.extraKmPaise, 800),
+      extraKmPaise: seats === 5 ? 700 : seats === 7 ? 1200 : intOr(o.extraKmPaise, 800),
       active: o.active !== false,
     };
   })
@@ -1666,7 +1666,7 @@ export const saveModel = createServerFn({ method: "POST" })
     await sql`
       insert into model_prices (model_slug, hourly_paise, daily_paise, weekly_paise, monthly_paise, included_km_per_day, extra_km_paise, unlimited_per_day_paise, fuel_inclusive_per_day_paise, weekend_surcharge_pct, min_hours)
       values (${data.slug}, ${data.hourlyPaise}, ${data.dailyPaise}, ${data.weeklyPaise}, ${data.monthlyPaise}, ${data.includedKm}, ${data.extraKmPaise}, 0, 0, 0, 24)
-      on conflict (model_slug) do nothing
+      on conflict (model_slug) do update set extra_km_paise = case when ${data.seats} in (5, 7) then excluded.extra_km_paise else model_prices.extra_km_paise end
     `;
     await audit(sql, context.userId, "model.save", "model", data.slug, { name: data.name, active: data.active });
     return { slug: data.slug };
@@ -1780,7 +1780,7 @@ export const savePrices = createServerFn({ method: "POST" })
     await owned(sql, context.userId);
     if (data.weekendPct > 100 || data.minHours < 1 || data.minHours > 72) throw new Error("Check the weekend percent and minimum hours.");
     await sql`update model_prices set hourly_paise=${data.hourlyPaise}, daily_paise=${data.dailyPaise}, weekly_paise=${data.weeklyPaise},
-      monthly_paise=${data.monthlyPaise}, included_km_per_day=${data.includedKm}, extra_km_paise=${data.extraKmPaise},
+      monthly_paise=${data.monthlyPaise}, included_km_per_day=${data.includedKm}, extra_km_paise=case (select seats from models where slug=${data.slug}) when 5 then 700 when 7 then 1200 else ${data.extraKmPaise} end,
       unlimited_per_day_paise=${data.unlimitedPaise}, fuel_inclusive_per_day_paise=${data.fuelPaise},
       weekend_surcharge_pct=${data.weekendPct}, min_hours=${data.minHours} where model_slug=${data.slug}`;
     await sql`update models set deposit_paise=${data.depositPaise} where slug=${data.slug}`;
