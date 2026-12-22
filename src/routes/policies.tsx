@@ -44,7 +44,7 @@ function PoliciesPage() {
     },
     {
       title: t("Speed limit"),
-      body: `Maximum speed ${policy.speed_limit_kmh} km/h. Each occurrence from ${policy.speed_limit_kmh + 1} to ${policy.speed_tier1_max_kmh} km/h is ${inr(policy.speed_tier1_fee_paise)}. Each occurrence above ${policy.speed_tier1_max_kmh} km/h is ${inr(policy.speed_tier2_fee_paise)}.`,
+      body: `The rental speed ceiling is ${policy.speed_limit_kmh} km/h. Always comply with posted speed limits and applicable road rules; the lower limit applies. Each occurrence from ${policy.speed_limit_kmh + 1} to ${policy.speed_tier1_max_kmh} km/h is ${inr(policy.speed_tier1_fee_paise)}. Each occurrence above ${policy.speed_tier1_max_kmh} km/h is ${inr(policy.speed_tier2_fee_paise)}.`,
     },
     {
       title: t("Cabin and cleaning"),
