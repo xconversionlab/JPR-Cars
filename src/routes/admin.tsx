@@ -773,7 +773,8 @@ function Fleet() {
           <Num name="weeklyPaise" label="Weekly paise" def={editingModel?.weekly_paise ?? 1500000} />
           <Num name="monthlyPaise" label="Monthly paise" def={editingModel?.monthly_paise ?? 5200000} />
           <Num name="includedKm" label="Included km/24h" def={editingModel?.included_km_per_day ?? 300} />
-          <Num name="extraKmPaise" label="Extra km paise" def={editingModel?.extra_km_paise ?? 800} />
+          <Num name="extraKmPaise" label="Extra km paise (other seat counts)" def={editingModel?.extra_km_paise ?? 700} />
+          <p className="text-xs text-silver md:col-span-2">5-seater: ₹7/km. 7-seater: ₹12/km. These rates are applied automatically based on seating capacity.</p>
           <input name="heroImage" defaultValue={editingModel?.hero_image ?? ""} placeholder="Hero image URL (optional)" className={`${inputCls} md:col-span-2`} />
           <input name="features" defaultValue={(editingModel?.features ?? []).join(", ")} placeholder="Features (comma separated)" className={inputCls} />
           <input name="blurb" defaultValue={editingModel?.blurb ?? ""} placeholder="Short description" className={`${inputCls} md:col-span-2`} />
@@ -1043,7 +1044,7 @@ function Fleet() {
                   <Num name="weekly" label="Weekly paise" def={m.weekly_paise} />
                   <Num name="monthly" label="Monthly paise" def={m.monthly_paise} />
                   <Num name="km" label="Km / day" def={m.included_km_per_day} />
-                  <Num name="extra" label="Extra km paise" def={m.extra_km_paise} />
+                  {m.seats === 5 || m.seats === 7 ? <div className="text-sm text-silver"><input type="hidden" name="extra" value={m.seats === 5 ? 700 : 1200} />Extra km: {m.seats === 5 ? "₹7/km" : "₹12/km"}</div> : <Num name="extra" label="Extra km paise" def={m.extra_km_paise} />}
                   <Num name="unlimited" label="Unlimited / day" def={m.unlimited_per_day_paise} />
                   <Num name="fuel" label="Fuel / day" def={m.fuel_inclusive_per_day_paise} />
                   <Num name="weekend" label="Weekend %" def={m.weekend_surcharge_pct} />
